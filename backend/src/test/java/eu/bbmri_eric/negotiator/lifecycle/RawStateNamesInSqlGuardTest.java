@@ -243,20 +243,20 @@ class RawStateNamesInSqlGuardTest {
                   + " exclusion."),
           new PinnedName(
               NEGOTIATION_REPOSITORY,
-              33,
+              35,
               "CHECKING_AVAILABILITY",
               Spelling.QUOTED,
               "getMedianResponseForNetwork, native, audit column, marking the first representative"
                   + " response. This is the copy NetworkStatisticsServiceImpl calls."),
           new PinnedName(
               NEGOTIATION_REPOSITORY,
-              33,
+              35,
               "RESOURCE_UNAVAILABLE",
               Spelling.QUOTED,
               "getMedianResponseForNetwork, native, audit column, second half of that filter."),
           new PinnedName(
               NEGOTIATION_REPOSITORY,
-              73,
+              75,
               "DRAFT",
               Spelling.QUOTED,
               "countAllNotDraftForNetwork, JPQL, excluding drafts from the network's total. The"

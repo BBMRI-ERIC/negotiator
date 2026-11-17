@@ -38,6 +38,7 @@ public class FiringTestStrategies {
   public static final String TRANSITION_SCOPED = "TEST_TRANSITION_GUARD";
   public static final String REFUSING = "TEST_REFUSING_GUARD";
   public static final String RECORDING_ACTION = "TEST_RECORDING_ACTION";
+  public static final String FAILING_ACTION = "TEST_FAILING_ACTION";
 
   /** The reason code {@link #REFUSING} fails with, which a refusal must carry out to the caller. */
   public static final String REFUSAL_REASON = "TEST_GUARD_SAID_NO";
@@ -85,6 +86,27 @@ public class FiringTestStrategies {
   @Bean
   Action<RecordingAction.Params> recordingTestAction(Recorder recorder) {
     return new RecordingAction(recorder);
+  }
+
+  /** Always throws, so a test can watch a move whose Action chain fails roll back. */
+  @Bean
+  Action<NoParams> failingTestAction() {
+    return new Action<>() {
+      @Override
+      public String typeKey() {
+        return FAILING_ACTION;
+      }
+
+      @Override
+      public Class<NoParams> paramsType() {
+        return NoParams.class;
+      }
+
+      @Override
+      public void run(ActionContext context, NoParams params) {
+        throw new IllegalStateException("the test Action failed on purpose");
+      }
+    };
   }
 
   private static Guard<NoParams> passingGuard(String typeKey, Recorder recorder) {
