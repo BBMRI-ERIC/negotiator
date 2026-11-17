@@ -23,8 +23,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Compiled Graph resolution as code outside the definition package sees it: a Definition Version
- * id in, a {@link CompiledGraph} out, against rows this test wrote.
+ * Compiled Graph resolution as code outside the definition package sees it: a Definition Version id
+ * in, a {@link CompiledGraph} out, against rows this test wrote.
  *
  * <p>The class sits outside {@code lifecycle.definition} on purpose. From here only {@link
  * LifecycleDefinitions} and the {@code graph} types are reachable, so the class compiling proves
@@ -178,11 +178,13 @@ class CompiledGraphResolutionIntegrationTest {
 
   /**
    * The answer is the row id that becomes the Definition Version Pin. Each family also gets an
-   * inactive version, because picking the active one is what the two finders have to do.
+   * inactive version, because picking the active one is what the two finders have to do. The seed
+   * is retired first, since only one Global Default may be active.
    */
   @Test
   @DisplayName("both Definition Scopes resolve, and answer the active version's row id")
   void resolution_answersBothScopesFromOutsideThePackage() {
+    rows.retireTheSeed();
     rows.writeVersion(NEGOTIATION_FAMILY, "NEGOTIATION", 1, false, false);
     long activeNegotiation = rows.writeVersion(NEGOTIATION_FAMILY, "NEGOTIATION", 2, true, false);
     rows.writeVersion(RESOURCE_FAMILY, "RESOURCE", 1, false, true);
@@ -193,19 +195,36 @@ class CompiledGraphResolutionIntegrationTest {
   }
 
   /**
-   * The exception is public so a caller can tell a missing definition apart from any other runtime
-   * failure.
-   *
-   * <p>This test asserts that nothing is seeded. A migration that seeds an active version of each
-   * Definition Scope makes both assertions fail, and the test then needs rewriting, not repair.
+   * A database the migrations alone produced resolves both Definition Scopes to version 1 of the
+   * seeded families, so new work has a definition to pin before anyone authors one.
    */
   @Test
-  @DisplayName("with nothing seeded, resolution is refused by name")
-  void resolution_whenNothingIsSeeded_isRefused() {
+  @DisplayName("with only the migrations run, both scopes resolve to the seeded v1")
+  void resolution_withOnlyTheMigrationsRun_answersTheSeededV1() {
+    assertThat(definitions.resolveForNegotiation()).isEqualTo(seededV1Of("default-negotiation"));
+    assertThat(definitions.resolveForResource()).isEqualTo(seededV1Of("default-resource"));
+  }
+
+  /**
+   * The exception is public so a caller can tell a missing definition apart from any other runtime
+   * failure.
+   */
+  @Test
+  @DisplayName("with no active version, resolution is refused by name")
+  void resolution_whenNoVersionIsActive_isRefused() {
+    rows.retireTheSeed();
+
     assertThatThrownBy(() -> definitions.resolveForNegotiation())
         .isInstanceOf(DefinitionResolutionException.class);
     assertThatThrownBy(() -> definitions.resolveForResource())
         .isInstanceOf(DefinitionResolutionException.class);
+  }
+
+  private long seededV1Of(String familyKey) {
+    return jdbc.queryForObject(
+        "SELECT id FROM lifecycle_definition WHERE family_key = ? AND version = 1",
+        Long.class,
+        familyKey);
   }
 
   private static List<String> chainOf(CompiledGraph graph, String fromState, String event) {
@@ -216,8 +235,8 @@ class CompiledGraphResolutionIntegrationTest {
 
   /**
    * A whole Definition Version with rows in each of the six tables, including a Legacy State no
-   * Transition reaches, an Event with no Transition, a terminal State, a Guard in each scope, and an
-   * Action with {@code jsonb} configuration.
+   * Transition reaches, an Event with no Transition, a terminal State, a Guard in each scope, and
+   * an Action with {@code jsonb} configuration.
    *
    * @return the new version's row id
    */

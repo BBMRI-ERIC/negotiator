@@ -26,6 +26,9 @@ import org.springframework.test.annotation.DirtiesContext;
  *
  * <p>{@code @DirtiesContext} runs after every method because these tests write definition rows that
  * resolution reads, and move seeded Negotiations.
+ *
+ * <p>Each test first deactivates the versions the migrations seed, so the Global Default it writes
+ * is the one Spawn resolves.
  */
 @IntegrationTest(loadTestData = true)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
@@ -50,6 +53,7 @@ class ResourceLinkedWhileRunningIntegrationTest {
   @BeforeEach
   void setUp() {
     rows = new DefinitionRows(jdbc);
+    rows.retireTheSeed();
   }
 
   /**

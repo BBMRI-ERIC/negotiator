@@ -16,9 +16,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 
 /**
- * Persistence behaviour of the Events of a Definition Version. As with States, the name is a natural
- * key within a definition, because the data migration matches an Information Requirement's legacy
- * {@code for_event} string against the Event of the same name.
+ * Persistence behaviour of the Events of a Definition Version. As with States, the name is a
+ * natural key within a definition, because the data migration matches an Information Requirement's
+ * legacy {@code for_event} string against the Event of the same name.
  */
 @RepositoryTest
 class EventRepositoryTest {
@@ -41,7 +41,11 @@ class EventRepositoryTest {
   void save_withEveryColumnPopulatedAndNoTransition_roundTrips() {
     Event override =
         events.saveAndFlush(
-            Event.builder().lifecycleDefinition(definition).name("OVERRIDE").build());
+            Event.builder()
+                .lifecycleDefinition(definition)
+                .name("OVERRIDE")
+                .label("OVERRIDE")
+                .build());
     entityManager.clear();
 
     Event found = events.findById(override.getId()).orElseThrow();

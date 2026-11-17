@@ -85,7 +85,7 @@ class DefinitionCompilerTest {
       transition(submitted, deliver, available, Set.of(RequiredAuthority.IS_REPRESENTATIVE));
 
   private Event eventNamed(String name) {
-    return Event.builder().lifecycleDefinition(version).name(name).build();
+    return Event.builder().lifecycleDefinition(version).name(name).label(name).build();
   }
 
   private Transition transition(
@@ -294,8 +294,8 @@ class DefinitionCompilerTest {
   }
 
   /**
-   * A definition-wide Guard applies to every Transition of the version, so a Transition that a later
-   * version adds gets it without anyone wiring it again.
+   * A definition-wide Guard applies to every Transition of the version, so a Transition that a
+   * later version adds gets it without anyone wiring it again.
    */
   @Test
   @DisplayName("a definition-wide Guard reaches every Transition of the version")

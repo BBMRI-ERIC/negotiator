@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import eu.bbmri_eric.negotiator.util.RepositoryTest;
 import jakarta.persistence.EntityManager;
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -21,12 +22,22 @@ import org.springframework.dao.DataIntegrityViolationException;
  * <p>The refusal tests check that the unique and partial indexes make a malformed definition
  * impossible to store. The finder tests check which rows the two Definition Resolution queries
  * select, which the mocked repository in {@link DefinitionResolverTest} cannot show.
+ *
+ * <p>The migrations seed an active version of each Definition Scope, one of them the Global
+ * Default. Each test starts by deactivating them, so it sees only the rows it wrote. The test's
+ * transaction is rolled back, so the seed is active again afterwards.
  */
 @RepositoryTest
 class LifecycleDefinitionRepositoryTest {
 
   @Autowired LifecycleDefinitionRepository repository;
   @Autowired EntityManager entityManager;
+
+  @BeforeEach
+  void deactivateTheSeed() {
+    repository.findAll().forEach(seeded -> seeded.setActive(false));
+    repository.flush();
+  }
 
   @Test
   void save_withEveryColumnPopulated_roundTrips() {

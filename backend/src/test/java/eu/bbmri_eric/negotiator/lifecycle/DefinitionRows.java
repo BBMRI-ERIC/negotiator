@@ -24,6 +24,9 @@ final class DefinitionRows {
   /** Every version written through this instance, in insertion order. */
   private final List<Long> versionsWritten = new ArrayList<>();
 
+  /** The versions {@link #retireTheSeed()} deactivated, to be reactivated on cleanup. */
+  private final List<Long> versionsRetired = new ArrayList<>();
+
   DefinitionRows(JdbcTemplate jdbc) {
     this.jdbc = jdbc;
   }
@@ -64,9 +67,10 @@ final class DefinitionRows {
 
   long writeEvent(long versionId, String name) {
     return jdbc.queryForObject(
-        "INSERT INTO event (lifecycle_definition_id, name) VALUES (?, ?) RETURNING id",
+        "INSERT INTO event (lifecycle_definition_id, name, label) VALUES (?, ?, ?) RETURNING id",
         Long.class,
         versionId,
+        name,
         name);
   }
 
@@ -125,8 +129,22 @@ final class DefinitionRows {
   }
 
   /**
-   * Removes exactly the versions written through this instance. An unscoped {@code DELETE FROM
-   * lifecycle_definition} would also remove seeded versions for every later test.
+   * Deactivates every version that is active before this instance writes any, which on a freshly
+   * migrated database is the seeded v1 of each Definition Scope. A test that writes its own active
+   * Negotiation version or its own Global Default calls this first: resolution refuses two active
+   * Negotiation families, and the database refuses two active Global Defaults.
+   */
+  void retireTheSeed() {
+    versionsRetired.addAll(
+        jdbc.queryForList(
+            "UPDATE lifecycle_definition SET active = FALSE WHERE active RETURNING id",
+            Long.class));
+  }
+
+  /**
+   * Removes exactly the versions written through this instance, and reactivates what {@link
+   * #retireTheSeed()} deactivated. An unscoped {@code DELETE FROM lifecycle_definition} would also
+   * remove seeded versions for every later test.
    *
    * <p>Children go first, and {@code action_wiring} goes through its Transition because that table
    * has no definition column.
@@ -149,5 +167,9 @@ final class DefinitionRows {
       jdbc.update("DELETE FROM lifecycle_definition WHERE id = ?", versionId);
     }
     versionsWritten.clear();
+    for (long versionId : versionsRetired) {
+      jdbc.update("UPDATE lifecycle_definition SET active = TRUE WHERE id = ?", versionId);
+    }
+    versionsRetired.clear();
   }
 }

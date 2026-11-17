@@ -35,6 +35,9 @@ import org.springframework.test.context.event.RecordApplicationEvents;
  *
  * <p>{@code @DirtiesContext} runs after every method because these tests fire Events and write
  * definition rows that resolution reads.
+ *
+ * <p>Each test first deactivates the versions the migrations seed, so the Global Default it writes
+ * is the one Spawn resolves.
  */
 @IntegrationTest(loadTestData = true)
 @RecordApplicationEvents
@@ -77,6 +80,7 @@ class SpawnIntegrationTest {
   @BeforeEach
   void setUp() {
     rows = new DefinitionRows(jdbc);
+    rows.retireTheSeed();
     jdbc.update(
         "delete from resource_representative_link where resource_id = ?", UNREPRESENTED_ROW_ID);
   }

@@ -37,4 +37,8 @@ class Event {
 
   @Column(nullable = false, updatable = false)
   private String name;
+
+  /** Shown to people offered the Event. */
+  @Column(nullable = false, updatable = false)
+  private String label;
 }
