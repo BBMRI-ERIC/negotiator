@@ -8,8 +8,11 @@ import eu.bbmri_eric.negotiator.lifecycle.graph.CompiledTransition;
 import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
+import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationStateChangeEvent;
+import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.ResourceStateChangeEvent;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +33,7 @@ class EventFiringImpl implements EventFiring {
   private final LifecycleContextAssembler assembler;
   private final TransitionEvaluator evaluator;
   private final NegotiationRepository negotiations;
+  private final ApplicationEventPublisher publisher;
 
   /**
    * One transaction covers the read, the judgement and the commit. The commit writes through the
@@ -43,7 +47,7 @@ class EventFiringImpl implements EventFiring {
     AssembledEvaluation assembled = assembler.assemble(lifecycle, caller);
     EvaluationOutcome outcome = evaluator.evaluate(assembled.graph(), event, assembled.context());
     if (outcome instanceof EvaluationOutcome.Permitted permitted) {
-      commit(permitted, assembled);
+      commit(lifecycle, permitted, assembled);
     }
     return outcome;
   }
@@ -60,32 +64,69 @@ class EventFiringImpl implements EventFiring {
   }
 
   /**
-   * Writes the new State and the Lifecycle Record, then runs the Actions, so an Action can read the
-   * State it reacts to.
+   * Writes the new State and the Lifecycle Record, runs the Actions, then publishes the state
+   * change, so an Action can read the State it reacts to and a failed Action publishes nothing.
    *
-   * <p>{@code Negotiation.setStateForResource} writes the State and the Lifecycle Record in one
-   * call, so the rule that arriving at the initial State appends no record lives in one place.
+   * <p>{@code Negotiation.setStateForResource} and {@code Negotiation.setCurrentState} each write
+   * the State and its Lifecycle Record in one call, so the rule that arriving at the initial State
+   * appends no record lives in one place.
    *
-   * <p>The committed State must still exist in {@code NegotiationResourceState}. The Lifecycle
-   * Record resolves its State through {@code valueOf}, so a Definition Version with a new State
-   * name compiles and is permitted, then fails here. Check this before seeding new State names.
+   * <p>The committed State must still exist in {@code NegotiationResourceState} or {@code
+   * NegotiationState}. The Lifecycle Records resolve their State through {@code valueOf}, so a
+   * Definition Version with a new State name compiles and is permitted, then fails here. Check this
+   * before seeding new State names.
    *
-   * <p>No {@code ResourceStateChangeEvent} is published, unlike {@code
-   * ResourcePersistStateChangeListener.onPersist}. Notifications and webhooks depend on that event,
-   * so whoever routes production traffic here must add the publish. Spawn must not publish it.
+   * <p>Only this commit publishes a {@code ResourceStateChangeEvent}. Spawn, an Action, starts
+   * Resource Lifecycles without one.
    *
    * <p>The Negotiation and subject come from the assembled move, so the row written is the row the
    * Evaluation Pipeline judged.
    */
-  private void commit(EvaluationOutcome.Permitted permitted, AssembledEvaluation assembled) {
+  private void commit(
+      LifecycleRef lifecycle,
+      EvaluationOutcome.Permitted permitted,
+      AssembledEvaluation assembled) {
     CompiledTransition transition = permitted.transition();
     Negotiation negotiation = assembled.negotiation();
 
-    negotiation.setStateForResource(
-        assembled.context().subject().resourceId(), transition.toState());
+    switch (lifecycle) {
+      case LifecycleRef.ResourceLifecycle resource ->
+          negotiation.setStateForResource(resource.resourceId(), transition.toState());
+      case LifecycleRef.NegotiationLifecycle ignored ->
+          negotiation.setCurrentState(transition.toState());
+    }
     negotiations.save(negotiation);
 
     runActions(permitted, assembled.context(), transition);
+
+    publisher.publishEvent(stateChangeOf(lifecycle, transition));
+  }
+
+  /**
+   * The same event the old path publishes for this scope, as names.
+   *
+   * <p>The Negotiation event carries no Post. The old path creates one from the request's message
+   * and passes its id along, and {@link EventFiring#fire} takes no message.
+   */
+  private Object stateChangeOf(LifecycleRef lifecycle, CompiledTransition transition) {
+    return switch (lifecycle) {
+      case LifecycleRef.ResourceLifecycle resource ->
+          new ResourceStateChangeEvent(
+              this,
+              resource.negotiationId(),
+              resource.resourceId(),
+              transition.fromState(),
+              transition.toState(),
+              transition.event());
+      case LifecycleRef.NegotiationLifecycle negotiation ->
+          new NegotiationStateChangeEvent(
+              this,
+              negotiation.negotiationId(),
+              transition.fromState(),
+              transition.toState(),
+              transition.event(),
+              null);
+    };
   }
 
   /**

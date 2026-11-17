@@ -8,9 +8,10 @@ import eu.bbmri_eric.negotiator.lifecycle.evaluation.EvaluationOutcome;
 import eu.bbmri_eric.negotiator.lifecycle.firing.EventFiring;
 import eu.bbmri_eric.negotiator.lifecycle.firing.LifecycleRef;
 import eu.bbmri_eric.negotiator.lifecycle.firing.UnstartedLifecycleException;
-import eu.bbmri_eric.negotiator.lifecycle.firing.UnsupportedScopeException;
 import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext;
 import eu.bbmri_eric.negotiator.lifecycle.graph.FailureCategory;
+import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationStateChangeEvent;
+import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.ResourceStateChangeEvent;
 import eu.bbmri_eric.negotiator.util.IntegrationTest;
 import java.util.List;
 import java.util.Set;
@@ -21,14 +22,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 
 /**
  * Fires an Event end to end, from two ids and a Caller, with a real Guard chain and Action chain
  * running against rows this test wrote.
  *
  * <p>The class sits outside {@code lifecycle.firing} so it can reach only the module's public
- * types: {@link EventFiring}, {@link LifecycleRef}, the two exceptions and the {@code graph}
- * types. If it compiles, those types are enough to drive a Lifecycle.
+ * types: {@link EventFiring}, {@link LifecycleRef}, {@link UnstartedLifecycleException} and the
+ * {@code graph} types. If it compiles, those types are enough to drive a Lifecycle.
  *
  * <p>The definition rows and the Definition Version Pin are written as SQL. The definition entities
  * are package private, and the pin column is {@code updatable = false} on a link row that already
@@ -46,6 +49,7 @@ import org.springframework.test.annotation.DirtiesContext;
  */
 @IntegrationTest(loadTestData = true)
 @Import(FiringTestStrategies.class)
+@RecordApplicationEvents
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class EventFiringIntegrationTest {
 
@@ -86,6 +90,7 @@ class EventFiringIntegrationTest {
   @Autowired EventFiring firing;
   @Autowired JdbcTemplate jdbc;
   @Autowired FiringTestStrategies.Recorder recorder;
+  @Autowired ApplicationEvents events;
 
   private DefinitionRows rows;
 
@@ -204,6 +209,51 @@ class EventFiringIntegrationTest {
             FiringTestStrategies.TRANSITION_SCOPED,
             "first-action",
             "second-action");
+  }
+
+  @Test
+  @DisplayName("a permitted Event publishes one Resource state change, as the old path does")
+  void fire_whenPermitted_publishesTheResourceStateChange() {
+    pinTheResourceTo(writeTheResourceFlow());
+
+    firing.fire(subject(), CONTACT, person(REPRESENTATIVE));
+
+    assertThat(events.stream(ResourceStateChangeEvent.class))
+        .singleElement()
+        .satisfies(
+            published -> {
+              assertThat(published.getNegotiationId()).isEqualTo(NEGOTIATION);
+              assertThat(published.getResourceId())
+                  .as("the source id, as every Lifecycle path names a Resource")
+                  .isEqualTo(RESOURCE);
+              assertThat(published.getFromState()).isEqualTo(INITIAL);
+              assertThat(published.getToState()).isEqualTo(CONTACTED);
+              assertThat(published.getEvent()).isEqualTo(CONTACT);
+            });
+    assertThat(events.stream(NegotiationStateChangeEvent.class))
+        .as("a Resource move is not a Negotiation move")
+        .isEmpty();
+  }
+
+  @Test
+  @DisplayName("a refused Event publishes nothing")
+  void fire_whenRefused_publishesNothing() {
+    pinTheResourceTo(writeTheResourceFlow());
+
+    firing.fire(subject(), GUARDED, person(REPRESENTATIVE));
+    firing.fire(subject(), ADMIN_ONLY, person(CREATOR));
+
+    assertThat(events.stream(ResourceStateChangeEvent.class)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("listing Possible Events publishes nothing")
+  void possibleEvents_publishesNothing() {
+    pinTheResourceTo(writeTheResourceFlow());
+
+    firing.possibleEvents(subject(), admin());
+
+    assertThat(events.stream(ResourceStateChangeEvent.class)).isEmpty();
   }
 
   // ---------------------------------------------------------------- Firing a refused Event
@@ -376,14 +426,6 @@ class EventFiringIntegrationTest {
                 firing.possibleEvents(
                     LifecycleRef.resource(NEGOTIATION, "biobank:1:collection:unlinked"), admin()))
         .isInstanceOf(EntityNotFoundException.class);
-  }
-
-  @Test
-  @DisplayName("a Negotiation-scope reference is refused by name rather than half-served")
-  void fire_whenTheScopeIsNegotiation_isRefusedByName() {
-    assertThatThrownBy(() -> firing.possibleEvents(LifecycleRef.negotiation(NEGOTIATION), admin()))
-        .isInstanceOf(UnsupportedScopeException.class)
-        .hasMessageContaining("TERMINAL_AGGREGATION");
   }
 
   // ---------------------------------------------------------------- Fixtures

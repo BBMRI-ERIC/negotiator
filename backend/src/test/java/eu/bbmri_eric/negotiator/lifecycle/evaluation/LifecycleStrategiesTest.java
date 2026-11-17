@@ -119,8 +119,8 @@ class LifecycleStrategiesTest {
   void terminalAggregation_whenEveryResourceIsInATerminalState_passes() {
     EvaluationContext context =
         negotiationOver(
-            new SiblingResource(1L, "RESOURCE_MADE_AVAILABLE", strictFlow()),
-            new SiblingResource(2L, "RESOURCE_MADE_AVAILABLE", generousFlow()));
+            new SiblingResource.Started(1L, "RESOURCE_MADE_AVAILABLE", strictFlow()),
+            new SiblingResource.Started(2L, "RESOURCE_MADE_AVAILABLE", generousFlow()));
 
     assertThat(terminalAggregation.check(context, NoParams.INSTANCE).passed()).isTrue();
   }
@@ -130,8 +130,8 @@ class LifecycleStrategiesTest {
   void terminalAggregation_whenOneResourceIsStillRunning_refusesAndNamesIt() {
     EvaluationContext context =
         negotiationOver(
-            new SiblingResource(1L, "RESOURCE_MADE_AVAILABLE", strictFlow()),
-            new SiblingResource(2L, "SUBMITTED", strictFlow()));
+            new SiblingResource.Started(1L, "RESOURCE_MADE_AVAILABLE", strictFlow()),
+            new SiblingResource.Started(2L, "SUBMITTED", strictFlow()));
 
     assertThat(terminalAggregation.check(context, NoParams.INSTANCE))
         .satisfies(
@@ -154,9 +154,9 @@ class LifecycleStrategiesTest {
       "terminal aggregation asks each Resource's own pinned version whether it is finished")
   void terminalAggregation_asksEachResourcesOwnPinnedVersion() {
     SiblingResource underStrict =
-        new SiblingResource(1L, "RESOURCE_NOT_MADE_AVAILABLE", strictFlow());
+        new SiblingResource.Started(1L, "RESOURCE_NOT_MADE_AVAILABLE", strictFlow());
     SiblingResource underGenerous =
-        new SiblingResource(2L, "RESOURCE_NOT_MADE_AVAILABLE", generousFlow());
+        new SiblingResource.Started(2L, "RESOURCE_NOT_MADE_AVAILABLE", generousFlow());
 
     assertThat(underStrict.isFinished()).isFalse();
     assertThat(underGenerous.isFinished()).isTrue();
@@ -165,6 +165,22 @@ class LifecycleStrategiesTest {
         .isTrue();
     assertThat(terminalAggregation.check(negotiationOver(underStrict), NoParams.INSTANCE).passed())
         .isFalse();
+  }
+
+  @Test
+  @DisplayName("terminal aggregation refuses while a Resource has not started, and names it")
+  void terminalAggregation_whenAResourceHasNotStarted_refusesAndNamesIt() {
+    EvaluationContext context =
+        negotiationOver(
+            new SiblingResource.Started(1L, "RESOURCE_MADE_AVAILABLE", strictFlow()),
+            new SiblingResource.Unstarted(2L));
+
+    assertThat(terminalAggregation.check(context, NoParams.INSTANCE))
+        .satisfies(
+            verdict -> {
+              assertThat(verdict.passed()).isFalse();
+              assertThat(verdict.details()).containsEntry("unfinishedResourceIds", List.of(2L));
+            });
   }
 
   @Test

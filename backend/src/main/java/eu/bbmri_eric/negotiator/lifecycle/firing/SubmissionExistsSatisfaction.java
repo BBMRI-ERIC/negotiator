@@ -10,20 +10,18 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * The Information Requirement Built-in Stage, reproducing the check the old Resource path makes.
+ * The Information Requirement Built-in Stage: a Requirement on the Event is satisfied once any
+ * submission exists for the Resource and Negotiation.
  *
  * <p>It lives in the firing package because it reads two repositories, and {@code
  * EvaluatorPurityGuardTest} bans repositories from {@code graph} and {@code evaluation}.
  *
- * <p>The check is weak on purpose. It asks whether any Requirement exists for the Event name, then
- * whether any submission exists for the Resource and Negotiation pair, not for that Requirement and
- * not by any particular person. A stronger check would change today's behaviour.
+ * <p>The rule has two steps. If no Requirement names the Event, the Event is not gated. If one
+ * does, any submission for the Resource and Negotiation pair satisfies it, whichever Requirement it
+ * was made against and whoever made it.
  *
- * <p>A Negotiation-scope context is refused, not passed. Only the Resource path has ever had a
- * requirement check, and passing would decide that Negotiations are never gated.
- *
- * <p>The old path runs this check before Required Authority. Here it runs second, after Required
- * Authority, as the Evaluation Pipeline orders its stages.
+ * <p>A Negotiation-scope context always passes. A Requirement names its Event only by name, so one
+ * naming a Negotiation Event must not start gating the Negotiation.
  */
 @Component
 @RequiredArgsConstructor
@@ -37,18 +35,9 @@ class SubmissionExistsSatisfaction implements InformationRequirementSatisfaction
 
   @Override
   public GuardVerdict check(String event, EvaluationContext context) {
-    if (!requirements.existsByForEvent(event)) {
-      return GuardVerdict.pass();
-    }
     String resourceId = context.subject().resourceId();
-    if (resourceId == null) {
-      throw new UnsupportedScopeException(
-          ("The Information Requirement stage has no Negotiation-scope behaviour to reproduce."
-                  + " Today's check reads submissions by Resource and Negotiation together and a"
-                  + " Negotiation's own Lifecycle has no Resource to key on; the Negotiation"
-                  + " lifecycle service has no requirement check at all. Asked about Event '%s' on"
-                  + " Negotiation %s.")
-              .formatted(event, context.subject().negotiationId()));
+    if (resourceId == null || !requirements.existsByForEvent(event)) {
+      return GuardVerdict.pass();
     }
     if (submissions.existsByResource_SourceIdAndNegotiation_Id(
         resourceId, context.subject().negotiationId())) {

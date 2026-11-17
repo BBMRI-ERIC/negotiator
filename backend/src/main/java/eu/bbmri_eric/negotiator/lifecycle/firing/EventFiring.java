@@ -16,10 +16,10 @@ import java.util.Set;
  * State, against a context built by the same code. That keeps the listing and the gate in
  * agreement.
  *
- * <p>No controller calls Event Firing. Requests go through the Spring Statemachine path.
- *
- * <p>It serves Resource scope only and refuses a Negotiation-scope reference with {@link
- * UnsupportedScopeException}.
+ * <p>No controller calls Event Firing. Requests go through the Spring Statemachine path. Whoever
+ * routes them here must also carry what the old Negotiation path does around the move: it creates a
+ * Post from the request's message and puts its id on the published event, and it resets the
+ * creation date on arriving at {@code SUBMITTED}. Neither happens here.
  */
 public interface EventFiring {
 
@@ -28,20 +28,24 @@ public interface EventFiring {
    *
    * <p>When the Evaluation Pipeline permits the move, this method has already committed it by the
    * time it returns: it has written the new State, appended one Lifecycle Record, then run the
-   * Transition's Actions in order. When it refuses, nothing is written, no Action runs, and the
-   * returned {@link EvaluationOutcome.Refused} carries the category and reason code.
+   * Transition's Actions in order, and finally published one {@code NegotiationStateChangeEvent} or
+   * {@code ResourceStateChangeEvent}, whichever the scope calls for, with no Post id. An Action
+   * that throws rolls the move back and nothing is published. When it refuses, nothing is written,
+   * no Action runs, nothing is published, and the returned {@link EvaluationOutcome.Refused}
+   * carries the category and reason code.
    *
    * <p>A refusal is a return value, not an exception, so each caller maps the category to its own
    * HTTP status. Exceptions mean the data is unusable: an Unstarted Lifecycle, or a graph that
    * cannot compile.
    *
    * @throws UnstartedLifecycleException if the Lifecycle carries no Definition Version Pin or no
-   *     State, so there is nothing to judge the move against
+   *     State, so there is nothing to judge the move against. At Negotiation scope only the
+   *     Negotiation's own pin and State count. A sibling Resource that has not started is judged
+   *     unfinished, not refused.
    * @throws eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException if the ids name no
    *     Negotiation, or no Resource of it
    * @throws eu.bbmri_eric.negotiator.lifecycle.graph.InvalidGraphException if the pinned Definition
    *     Version does not exist or does not compile
-   * @throws UnsupportedScopeException if {@code lifecycle} is a Negotiation's
    */
   EvaluationOutcome fire(LifecycleRef lifecycle, String event, EvaluationContext.Caller caller);
 
@@ -60,7 +64,6 @@ public interface EventFiring {
    *     Negotiation, or no Resource of it
    * @throws eu.bbmri_eric.negotiator.lifecycle.graph.InvalidGraphException if the pinned Definition
    *     Version does not exist or does not compile
-   * @throws UnsupportedScopeException if {@code lifecycle} is a Negotiation's
    */
   Set<String> possibleEvents(LifecycleRef lifecycle, EvaluationContext.Caller caller);
 }

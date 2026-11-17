@@ -8,6 +8,9 @@ import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
 import eu.bbmri_eric.negotiator.user.Person;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -41,22 +44,57 @@ class LifecycleContextAssembler {
     return switch (lifecycle) {
       case LifecycleRef.ResourceLifecycle resource -> assembleResource(resource, caller);
       case LifecycleRef.NegotiationLifecycle negotiation ->
-          throw new UnsupportedScopeException(
-              ("Event Firing does not assemble a Negotiation-scope context yet, so the Lifecycle of"
-                      + " Negotiation %s cannot be moved through it. Resource scope is built; a"
-                      + " Negotiation-scope evaluation needs every sibling Resource paired with its"
-                      + " own Compiled Graph, and assembling one without them would let"
-                      + " TERMINAL_AGGREGATION pass by counting nothing.")
-                  .formatted(negotiation.negotiationId()));
+          assembleNegotiation(negotiation, caller);
     };
+  }
+
+  private AssembledEvaluation assembleNegotiation(
+      LifecycleRef.NegotiationLifecycle lifecycle, EvaluationContext.Caller caller) {
+    Negotiation negotiation = negotiationOf(lifecycle);
+    CompiledGraph graph = definitions.graphFor(pinOf(negotiation));
+    EvaluationContext.Subject subject =
+        EvaluationContext.Subject.negotiation(
+            negotiation.getId(), stateOf(negotiation), creatorIdOf(negotiation));
+    return new AssembledEvaluation(
+        graph,
+        EvaluationContext.forNegotiation(caller, subject, siblingsOf(negotiation)),
+        negotiation);
+  }
+
+  /**
+   * Every Resource of the Negotiation, each paired with the graph of its own pin. The graphs are
+   * resolved in one call, since several Resources usually share a version.
+   *
+   * <p>A Resource with no pin or no State is carried as not started rather than left out or
+   * refused. Before Spawn none of them has started, and the Negotiation must still move. Leaving
+   * them out would let {@code TERMINAL_AGGREGATION} conclude without them.
+   */
+  private List<EvaluationContext.SiblingResource> siblingsOf(Negotiation negotiation) {
+    Set<Long> pins =
+        negotiation.getResources().stream()
+            .map(
+                resource -> negotiation.getLifecycleDefinitionIdForResource(resource.getSourceId()))
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+    Map<Long, CompiledGraph> graphs = definitions.graphsFor(pins);
+    return negotiation.getResources().stream()
+        .map(resource -> siblingOf(negotiation, resource, graphs))
+        .toList();
+  }
+
+  private static EvaluationContext.SiblingResource siblingOf(
+      Negotiation negotiation, Resource resource, Map<Long, CompiledGraph> graphs) {
+    Long pin = negotiation.getLifecycleDefinitionIdForResource(resource.getSourceId());
+    String state = negotiation.getCurrentStateForResource(resource.getSourceId());
+    if (pin == null || state == null) {
+      return new EvaluationContext.SiblingResource.Unstarted(resource.getId());
+    }
+    return new EvaluationContext.SiblingResource.Started(resource.getId(), state, graphs.get(pin));
   }
 
   private AssembledEvaluation assembleResource(
       LifecycleRef.ResourceLifecycle lifecycle, EvaluationContext.Caller caller) {
-    Negotiation negotiation =
-        negotiations
-            .findById(lifecycle.negotiationId())
-            .orElseThrow(() -> new EntityNotFoundException(lifecycle.negotiationId()));
+    Negotiation negotiation = negotiationOf(lifecycle);
     Resource resource = resourceOf(negotiation, lifecycle.resourceId());
 
     CompiledGraph graph = definitions.graphFor(pinOf(negotiation, lifecycle));
@@ -71,6 +109,38 @@ class LifecycleContextAssembler {
         graph,
         EvaluationContext.forResource(caller, subject, parentStateOf(negotiation)),
         negotiation);
+  }
+
+  private Negotiation negotiationOf(LifecycleRef lifecycle) {
+    return negotiations
+        .findById(lifecycle.negotiationId())
+        .orElseThrow(() -> new EntityNotFoundException(lifecycle.negotiationId()));
+  }
+
+  /**
+   * The Negotiation's own Definition Version Pin, refused when absent, for the same reason as a
+   * Resource's.
+   */
+  private static long pinOf(Negotiation negotiation) {
+    Long pin = negotiation.getLifecycleDefinitionId();
+    if (pin == null) {
+      throw new UnstartedLifecycleException(
+          ("Negotiation %s carries no Definition Version Pin, so there is no graph to judge a move"
+                  + " against. It predates the pin and has not been backfilled.")
+              .formatted(negotiation.getId()));
+    }
+    return pin;
+  }
+
+  /** The State a Negotiation-scope move starts from, refused when the row records none. */
+  private static String stateOf(Negotiation negotiation) {
+    String state = negotiation.getCurrentState();
+    if (state == null) {
+      throw new UnstartedLifecycleException(
+          "Negotiation %s is in no State, so no move has anywhere to start from."
+              .formatted(negotiation.getId()));
+    }
+    return state;
   }
 
   /**
