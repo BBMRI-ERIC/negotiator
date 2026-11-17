@@ -32,6 +32,14 @@ Example `ping` payload:
 All webhook operations and payload schemas are documented under the `Webhooks` section in the
 [Negotiator OpenAPI documentation](https://negotiator-v3.bbmri-eric.eu/api/swagger-ui/index.html).
 
+### Automatic conclusion
+
+In a `negotiation.state.updated` payload, `data.event` names the lifecycle event that moved the
+negotiation. A person concludes a negotiation with `CONCLUDE`. A negotiation that concludes by itself,
+because every one of its resources has finished, is reported with the event `AUTO_CONCLUDE`, from
+`IN_PROGRESS` to `CONCLUDED`. Negotiations created before this event existed still report an
+automatic conclusion as `CONCLUDE`.
+
 ## Headers
 
 Negotiator sends the standard webhook metadata headers (HTTP header names are case-insensitive). `Webhook-Signature` is included only when a webhook secret is configured:

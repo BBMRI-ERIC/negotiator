@@ -1,5 +1,6 @@
 package eu.bbmri_eric.negotiator.lifecycle.firing;
 
+import eu.bbmri_eric.negotiator.common.AuthenticatedUserContext;
 import eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException;
 import eu.bbmri_eric.negotiator.governance.resource.Resource;
 import eu.bbmri_eric.negotiator.lifecycle.Spawn;
@@ -16,10 +17,18 @@ import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Writes the pins and States Spawn sets, through the Negotiation, so the State and its Lifecycle
  * Record are written by the same call as on every other path.
+ *
+ * <p>When it wrote a pin or a State, it pulls the {@link OrchestrationTrigger} for the Negotiation
+ * after they commit, as the system, like Feedback does. A Resource that finished before Spawn pinned
+ * it counted as unfinished until now, so its pin may be the last thing the Negotiation's automatic
+ * conclusion waited for. A Spawn that wrote nothing changed nothing the conclusion depends on, so it
+ * pulls nothing.
  *
  * <p>The method is public because Spring's transaction proxy silently ignores package-private
  * methods.
@@ -30,6 +39,8 @@ class SpawnImpl implements Spawn {
 
   private final NegotiationRepository negotiations;
   private final LifecycleDefinitions definitions;
+  private final OrchestrationTrigger trigger;
+  private final AuthenticatedUserContext userContext;
 
   @Override
   @Transactional
@@ -38,7 +49,7 @@ class SpawnImpl implements Spawn {
         negotiations
             .findById(negotiationId)
             .orElseThrow(() -> new EntityNotFoundException(negotiationId));
-    pinUnpinnedResources(negotiation);
+    boolean pinned = pinUnpinnedResources(negotiation);
     Set<String> started = new HashSet<>();
     Set<Long> contacted = new HashSet<>();
     for (Resource resource : negotiation.getResources()) {
@@ -53,7 +64,20 @@ class SpawnImpl implements Spawn {
           .filter(Objects::nonNull)
           .forEach(contacted::add);
     }
+    if (pinned || !started.isEmpty()) {
+      pullTheTriggerAfterCommit(negotiationId);
+    }
     return new Started(started, contacted);
+  }
+
+  private void pullTheTriggerAfterCommit(String negotiationId) {
+    TransactionSynchronizationManager.registerSynchronization(
+        new TransactionSynchronization() {
+          @Override
+          public void afterCommit() {
+            userContext.runAsSystemUser(() -> trigger.retrySystemEvents(negotiationId));
+          }
+        });
   }
 
   /**
@@ -76,11 +100,12 @@ class SpawnImpl implements Spawn {
 
   /**
    * Resolves once, before anything is written, and only when some Resource needs a pin, so a
-   * Negotiation whose Resources are all pinned never depends on resolution succeeding.
+   * Negotiation whose Resources are all pinned never depends on resolution succeeding. Answers
+   * whether it pinned anything.
    */
-  private void pinUnpinnedResources(Negotiation negotiation) {
+  private boolean pinUnpinnedResources(Negotiation negotiation) {
     if (negotiation.getLifecycleDefinitionId() == null) {
-      return;
+      return false;
     }
     List<String> unpinned =
         negotiation.getResources().stream()
@@ -88,9 +113,10 @@ class SpawnImpl implements Spawn {
             .filter(id -> negotiation.getLifecycleDefinitionIdForResource(id) == null)
             .toList();
     if (unpinned.isEmpty()) {
-      return;
+      return false;
     }
     long version = definitions.resolveForResource();
     unpinned.forEach(id -> negotiation.pinResource(id, version));
+    return true;
   }
 }

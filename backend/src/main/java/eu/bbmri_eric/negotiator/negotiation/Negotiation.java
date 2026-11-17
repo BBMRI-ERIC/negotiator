@@ -169,6 +169,21 @@ public class Negotiation extends AuditEntity {
     return lifecycleDefinitionId != null && currentState != null;
   }
 
+  /**
+   * Records the Definition Version Pin of this Negotiation's Lifecycle. A pin never changes, so a
+   * Negotiation that already carries one refuses another.
+   *
+   * @throws IllegalStateException if this Negotiation is already pinned
+   */
+  public void pin(long definitionVersionId) {
+    if (this.lifecycleDefinitionId != null) {
+      throw new IllegalStateException(
+          "Negotiation %s is already pinned to Definition Version %d"
+              .formatted(id, lifecycleDefinitionId));
+    }
+    this.lifecycleDefinitionId = definitionVersionId;
+  }
+
   public void setCurrentState(String stateName) {
     this.currentState = stateName;
     this.lifecycleHistory.add(NegotiationLifecycleRecord.forStateNamed(currentState));

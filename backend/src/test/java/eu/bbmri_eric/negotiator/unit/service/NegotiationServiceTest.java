@@ -24,6 +24,7 @@ import eu.bbmri_eric.negotiator.governance.network.NetworkRepository;
 import eu.bbmri_eric.negotiator.governance.organization.Organization;
 import eu.bbmri_eric.negotiator.governance.resource.Resource;
 import eu.bbmri_eric.negotiator.integration.api.v3.TestUtils;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationAccessManager;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
@@ -77,6 +78,7 @@ public class NegotiationServiceTest {
   @Mock NegotiationAccessManager negotiationAccessManager;
   @Mock ApplicationEventPublisher eventPublisher;
   @Mock EntityManager entityManager;
+  @Mock LifecycleReferences lifecycleReferences;
 
   @Mock RequestRepository requestRepository;
   @Mock ModelMapper modelMapper;

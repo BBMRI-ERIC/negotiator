@@ -12,6 +12,7 @@ import eu.bbmri_eric.negotiator.common.exceptions.WrongRequestException;
 import eu.bbmri_eric.negotiator.governance.network.Network;
 import eu.bbmri_eric.negotiator.governance.network.NetworkRepository;
 import eu.bbmri_eric.negotiator.governance.resource.Resource;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.lifecycle.WellKnownNegotiationStates;
 import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationCreateDTO;
 import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationDTO;
@@ -57,6 +58,7 @@ public class NegotiationServiceImpl implements NegotiationService {
   private ApplicationEventPublisher eventPublisher;
   private NegotiationAccessManager negotiationAccessManager;
   private EntityManager entityManager;
+  private LifecycleReferences lifecycleReferences;
 
   public NegotiationServiceImpl(
       NegotiationRepository negotiationRepository,
@@ -68,7 +70,8 @@ public class NegotiationServiceImpl implements NegotiationService {
       PersonService personService,
       ApplicationEventPublisher eventPublisher,
       NegotiationAccessManager negotiationAccessManager,
-      EntityManager entityManager) {
+      EntityManager entityManager,
+      LifecycleReferences lifecycleReferences) {
     this.negotiationRepository = negotiationRepository;
     this.personRepository = personRepository;
     this.requestRepository = requestRepository;
@@ -79,6 +82,7 @@ public class NegotiationServiceImpl implements NegotiationService {
     this.eventPublisher = eventPublisher;
     this.negotiationAccessManager = negotiationAccessManager;
     this.entityManager = entityManager;
+    this.lifecycleReferences = lifecycleReferences;
   }
 
   @Override
@@ -210,11 +214,16 @@ public class NegotiationServiceImpl implements NegotiationService {
     negotiation.setAttachments(new HashSet<>(attachments));
   }
 
+  /**
+   * The new Negotiation, pinned to the Definition Version its Lifecycle runs under, whether it
+   * starts as a draft or submitted.
+   */
   private Negotiation buildNegotiation(NegotiationCreateDTO negotiationBody, Request request) {
     Negotiation negotiation = modelMapper.map(negotiationBody, Negotiation.class);
     negotiation.setResources(new HashSet<>(request.getResources()));
     negotiation.setHumanReadable(request.getHumanReadable());
     negotiation.setDiscoveryService(request.getDiscoveryService());
+    negotiation.pin(lifecycleReferences.pinForNewNegotiation());
     return negotiation;
   }
 
