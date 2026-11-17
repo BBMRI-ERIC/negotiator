@@ -29,7 +29,7 @@ class NegotiationInProgressHandler implements NotificationStrategy<NegotiationSt
   @Transactional
   public void notify(NegotiationStateChangeEvent event) {
     if (WellKnownNegotiationStates.IN_PROGRESS.equals(event.getToState())) {
-      resourceNotificationService.notifyResourceRepresentatives(event.getNegotiationId());
+      resourceNotificationService.startResourceLifecyclesAndNotify(event.getNegotiationId());
     }
   }
 }

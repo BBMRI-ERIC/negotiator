@@ -18,7 +18,7 @@ import org.springframework.context.annotation.Bean;
  * <p>Proving that a permitted Transition runs its Action chain in order needs Actions that run and
  * can be told apart. The production Actions cannot do that in a test, because the only {@code
  * PostVisibility} bean behind {@code SET_POST_VISIBILITY} throws, and {@code
- * SPAWN_RESOURCE_LIFECYCLES} throws outright.
+ * SPAWN_RESOURCE_LIFECYCLES} writes Resource State that would blur what a test observes.
  *
  * <p>{@link #DEFINITION_WIDE} is wired with a null {@code transition_id} and {@link
  * #TRANSITION_SCOPED} against one Transition, so the shared log shows the order in which the two

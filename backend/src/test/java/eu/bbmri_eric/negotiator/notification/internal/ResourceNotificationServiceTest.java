@@ -1,302 +1,103 @@
 package eu.bbmri_eric.negotiator.notification.internal;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException;
-import eu.bbmri_eric.negotiator.governance.resource.Resource;
-import eu.bbmri_eric.negotiator.lifecycle.WellKnownResourceStates;
+import eu.bbmri_eric.negotiator.lifecycle.Spawn;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
 import eu.bbmri_eric.negotiator.notification.NotificationCreateDTO;
 import eu.bbmri_eric.negotiator.notification.NotificationService;
-import eu.bbmri_eric.negotiator.user.Person;
-import java.util.*;
+import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 
+/**
+ * Starting Resource Lifecycles is {@link Spawn}'s job, and its integration tests cover what it
+ * writes. This class checks only the decision around it: whether Spawn runs, and who is told.
+ */
 @ExtendWith(MockitoExtension.class)
 class ResourceNotificationServiceTest {
 
+  private static final String NEGOTIATION_ID = "NEG-123";
+
   @Mock private NotificationService notificationService;
   @Mock private NegotiationRepository negotiationRepository;
-  @Mock private Negotiation negotiation;
-  @Mock private Resource resource1;
-  @Mock private Resource resource2;
-  @Mock private Resource resource3;
-  @Mock private ApplicationEventPublisher applicationEventPublisher;
+  @Mock private Spawn spawn;
 
   private ResourceNotificationService service;
 
   @BeforeEach
   void setUp() {
-    service = new ResourceNotificationService(notificationService, negotiationRepository);
+    service = new ResourceNotificationService(notificationService, negotiationRepository, spawn);
   }
 
   @Test
-  void notifyResourceRepresentatives_WhenNegotiationNotFound_ThrowsEntityNotFoundException() {
-    String negotiationId = "NEG-123";
-    when(negotiationRepository.findById(negotiationId)).thenReturn(Optional.empty());
+  void startResourceLifecyclesAndNotify_WhenNegotiationNotFound_ThrowsEntityNotFoundException() {
+    when(negotiationRepository.findById(NEGOTIATION_ID)).thenReturn(Optional.empty());
 
     assertThrows(
-        EntityNotFoundException.class, () -> service.notifyResourceRepresentatives(negotiationId));
+        EntityNotFoundException.class,
+        () -> service.startResourceLifecyclesAndNotify(NEGOTIATION_ID));
+
+    verifyNoInteractions(spawn, notificationService);
+  }
+
+  @Test
+  void startResourceLifecyclesAndNotify_WhenNegotiationNotInProgress_StartsNothing() {
+    negotiationIn("SUBMITTED");
+
+    service.startResourceLifecyclesAndNotify(NEGOTIATION_ID);
+
+    verifyNoInteractions(spawn, notificationService);
+  }
+
+  @Test
+  void startResourceLifecyclesAndNotify_WhenInProgress_NotifiesTheRepresentativesSpawnContacted() {
+    negotiationIn("IN_PROGRESS");
+    when(spawn.startResourceLifecycles(NEGOTIATION_ID))
+        .thenReturn(new Spawn.Started(Set.of("resource-1", "resource-2"), Set.of(1L, 2L)));
+
+    service.startResourceLifecyclesAndNotify(NEGOTIATION_ID);
+
+    ArgumentCaptor<NotificationCreateDTO> captor =
+        ArgumentCaptor.forClass(NotificationCreateDTO.class);
+    verify(notificationService).createNotifications(captor.capture());
+    NotificationCreateDTO notification = captor.getValue();
+    assertThat(notification.getUserIds()).containsExactlyInAnyOrder(1L, 2L);
+    assertThat(notification.getTitle()).isEqualTo("New Negotiation Request");
+    assertThat(notification.getBody())
+        .isEqualTo(
+            "A new negotiation request requires your attention. Please review the details and"
+                + " respond accordingly.");
+    assertThat(notification.getNegotiationId()).isEqualTo(NEGOTIATION_ID);
+  }
+
+  @Test
+  void startResourceLifecyclesAndNotify_WhenSpawnContactedNobody_DoesNotCreateNotifications() {
+    negotiationIn("IN_PROGRESS");
+    when(spawn.startResourceLifecycles(NEGOTIATION_ID))
+        .thenReturn(new Spawn.Started(Set.of("resource-1"), Set.of()));
+
+    service.startResourceLifecyclesAndNotify(NEGOTIATION_ID);
 
     verify(notificationService, never()).createNotifications(any());
   }
 
-  @Test
-  void notifyResourceRepresentatives_WhenNegotiationNotInProgress_DoesNotProcessResources() {
-    String negotiationId = "NEG-123";
-    when(negotiationRepository.findById(negotiationId)).thenReturn(Optional.of(negotiation));
-    when(negotiation.getCurrentState()).thenReturn("SUBMITTED");
-
-    service.notifyResourceRepresentatives(negotiationId);
-
-    verify(negotiation, never()).getResources();
-    verify(notificationService, never()).createNotifications(any());
-  }
-
-  @Test
-  void notifyResourceRepresentatives_WhenResourcesHaveExistingStates_SkipsThoseResources() {
-    String negotiationId = "NEG-123";
-    Person rep1 = createPerson(1L);
-
-    when(negotiationRepository.findById(negotiationId)).thenReturn(Optional.of(negotiation));
-    when(negotiation.getCurrentState()).thenReturn("IN_PROGRESS");
-    when(negotiation.getResources()).thenReturn(Set.of(resource1, resource2));
-
-    when(resource1.getSourceId()).thenReturn("resource-1");
-    when(resource2.getSourceId()).thenReturn("resource-2");
-
-    // resource1 already has a state, resource2 doesn't
-    when(negotiation.getCurrentStateForResource("resource-1"))
-        .thenReturn("REPRESENTATIVE_CONTACTED");
-    when(negotiation.getCurrentStateForResource("resource-2")).thenReturn(null);
-
-    when(resource2.getRepresentatives()).thenReturn(Set.of(rep1));
-
-    service.notifyResourceRepresentatives(negotiationId);
-
-    // Only resource2 should be processed
-    verify(negotiation, never()).setStateForResource(eq("resource-1"), anyString());
-    verify(negotiation)
-        .setStateForResource("resource-2", WellKnownResourceStates.REPRESENTATIVE_CONTACTED);
-
-    ArgumentCaptor<NotificationCreateDTO> notificationCaptor =
-        ArgumentCaptor.forClass(NotificationCreateDTO.class);
-    verify(notificationService).createNotifications(notificationCaptor.capture());
-
-    NotificationCreateDTO notification = notificationCaptor.getValue();
-    assertEquals(1, notification.getUserIds().size());
-    assertTrue(notification.getUserIds().contains(1L));
-  }
-
-  @Test
-  void notifyResourceRepresentatives_WhenResourcesHaveNoRepresentatives_SetsUnreachableState() {
-    String negotiationId = "NEG-123";
-
-    when(negotiationRepository.findById(negotiationId)).thenReturn(Optional.of(negotiation));
-    when(negotiation.getCurrentState()).thenReturn("IN_PROGRESS");
-    when(negotiation.getResources()).thenReturn(Set.of(resource1, resource2));
-
-    when(resource1.getSourceId()).thenReturn("resource-1");
-    when(resource2.getSourceId()).thenReturn("resource-2");
-    when(negotiation.getCurrentStateForResource("resource-1")).thenReturn(null);
-    when(negotiation.getCurrentStateForResource("resource-2")).thenReturn(null);
-
-    when(resource1.getRepresentatives()).thenReturn(Set.of());
-    when(resource2.getRepresentatives()).thenReturn(Set.of());
-
-    service.notifyResourceRepresentatives(negotiationId);
-
-    verify(negotiation)
-        .setStateForResource("resource-1", WellKnownResourceStates.REPRESENTATIVE_UNREACHABLE);
-    verify(negotiation)
-        .setStateForResource("resource-2", WellKnownResourceStates.REPRESENTATIVE_UNREACHABLE);
-
-    // No notifications should be sent since no representatives
-    verify(notificationService, never()).createNotifications(any());
-  }
-
-  @Test
-  void
-      notifyResourceRepresentatives_WhenResourcesHaveRepresentatives_SetsContactedStateAndNotifies() {
-    String negotiationId = "NEG-123";
-    Person rep1 = createPerson(1L);
-    Person rep2 = createPerson(2L);
-
-    when(negotiationRepository.findById(negotiationId)).thenReturn(Optional.of(negotiation));
-    when(negotiation.getCurrentState()).thenReturn("IN_PROGRESS");
-    when(negotiation.getResources()).thenReturn(Set.of(resource1, resource2));
-
-    when(resource1.getSourceId()).thenReturn("resource-1");
-    when(resource2.getSourceId()).thenReturn("resource-2");
-    when(negotiation.getCurrentStateForResource("resource-1")).thenReturn(null);
-    when(negotiation.getCurrentStateForResource("resource-2")).thenReturn(null);
-
-    when(resource1.getRepresentatives()).thenReturn(Set.of(rep1));
-    when(resource2.getRepresentatives()).thenReturn(Set.of(rep2));
-
-    service.notifyResourceRepresentatives(negotiationId);
-
-    verify(negotiation)
-        .setStateForResource("resource-1", WellKnownResourceStates.REPRESENTATIVE_CONTACTED);
-    verify(negotiation)
-        .setStateForResource("resource-2", WellKnownResourceStates.REPRESENTATIVE_CONTACTED);
-
-    ArgumentCaptor<NotificationCreateDTO> notificationCaptor =
-        ArgumentCaptor.forClass(NotificationCreateDTO.class);
-    verify(notificationService).createNotifications(notificationCaptor.capture());
-
-    NotificationCreateDTO notification = notificationCaptor.getValue();
-    assertEquals(2, notification.getUserIds().size());
-    assertTrue(notification.getUserIds().contains(1L));
-    assertTrue(notification.getUserIds().contains(2L));
-    assertEquals(ResourceNotificationService.TITLE, notification.getTitle());
-    assertEquals(ResourceNotificationService.BODY, notification.getBody());
-    assertEquals(negotiationId, notification.getNegotiationId());
-  }
-
-  @Test
-  void notifyResourceRepresentatives_WhenMixedResourceStates_ProcessesOnlyResourcesWithoutStates() {
-    String negotiationId = "NEG-123";
-    Person rep1 = createPerson(1L);
-
-    when(negotiationRepository.findById(negotiationId)).thenReturn(Optional.of(negotiation));
-    when(negotiation.getCurrentState()).thenReturn("IN_PROGRESS");
-    when(negotiation.getResources()).thenReturn(Set.of(resource1, resource2, resource3));
-
-    when(resource1.getSourceId()).thenReturn("resource-1");
-    when(resource2.getSourceId()).thenReturn("resource-2");
-    when(resource3.getSourceId()).thenReturn("resource-3");
-
-    // resource1: no state, has representative
-    when(negotiation.getCurrentStateForResource("resource-1")).thenReturn(null);
-    when(resource1.getRepresentatives()).thenReturn(Set.of(rep1));
-
-    // resource2: already has state (should be skipped)
-    when(negotiation.getCurrentStateForResource("resource-2"))
-        .thenReturn("REPRESENTATIVE_CONTACTED");
-
-    // resource3: no state, no representatives
-    when(negotiation.getCurrentStateForResource("resource-3")).thenReturn(null);
-    when(resource3.getRepresentatives()).thenReturn(Set.of());
-
-    service.notifyResourceRepresentatives(negotiationId);
-
-    verify(negotiation)
-        .setStateForResource("resource-1", WellKnownResourceStates.REPRESENTATIVE_CONTACTED);
-    verify(negotiation, never()).setStateForResource(eq("resource-2"), anyString());
-    verify(negotiation)
-        .setStateForResource("resource-3", WellKnownResourceStates.REPRESENTATIVE_UNREACHABLE);
-
-    ArgumentCaptor<NotificationCreateDTO> notificationCaptor =
-        ArgumentCaptor.forClass(NotificationCreateDTO.class);
-    verify(notificationService).createNotifications(notificationCaptor.capture());
-
-    NotificationCreateDTO notification = notificationCaptor.getValue();
-    assertEquals(1, notification.getUserIds().size());
-    assertTrue(notification.getUserIds().contains(1L));
-  }
-
-  @Test
-  void notifyResourceRepresentatives_WhenRepresentativesContainNulls_FiltersOutNulls() {
-    String negotiationId = "NEG-123";
-    Person rep1 = createPerson(1L);
-
-    when(negotiationRepository.findById(negotiationId)).thenReturn(Optional.of(negotiation));
-    when(negotiation.getCurrentState()).thenReturn("IN_PROGRESS");
-    when(negotiation.getResources()).thenReturn(Set.of(resource1));
-
-    when(resource1.getSourceId()).thenReturn("resource-1");
-    when(negotiation.getCurrentStateForResource("resource-1")).thenReturn(null);
-
-    // Create set with null value
-    Set<Person> representativesWithNull = new HashSet<>();
-    representativesWithNull.add(rep1);
-    representativesWithNull.add(null);
-    when(resource1.getRepresentatives()).thenReturn(representativesWithNull);
-
-    service.notifyResourceRepresentatives(negotiationId);
-
-    verify(negotiation)
-        .setStateForResource("resource-1", WellKnownResourceStates.REPRESENTATIVE_CONTACTED);
-
-    ArgumentCaptor<NotificationCreateDTO> notificationCaptor =
-        ArgumentCaptor.forClass(NotificationCreateDTO.class);
-    verify(notificationService).createNotifications(notificationCaptor.capture());
-
-    NotificationCreateDTO notification = notificationCaptor.getValue();
-    assertEquals(1, notification.getUserIds().size());
-    assertTrue(notification.getUserIds().contains(1L));
-  }
-
-  @Test
-  void
-      notifyResourceRepresentatives_WhenMultipleResourcesWithSameRepresentative_DoesNotDuplicateNotifications() {
-    String negotiationId = "NEG-123";
-    Person rep1 = createPerson(1L);
-
-    when(negotiationRepository.findById(negotiationId)).thenReturn(Optional.of(negotiation));
-    when(negotiation.getCurrentState()).thenReturn("IN_PROGRESS");
-    when(negotiation.getResources()).thenReturn(Set.of(resource1, resource2));
-
-    when(resource1.getSourceId()).thenReturn("resource-1");
-    when(resource2.getSourceId()).thenReturn("resource-2");
-    when(negotiation.getCurrentStateForResource("resource-1")).thenReturn(null);
-    when(negotiation.getCurrentStateForResource("resource-2")).thenReturn(null);
-
-    // Both resources have the same representative
-    when(resource1.getRepresentatives()).thenReturn(Set.of(rep1));
-    when(resource2.getRepresentatives()).thenReturn(Set.of(rep1));
-
-    service.notifyResourceRepresentatives(negotiationId);
-
-    verify(negotiation)
-        .setStateForResource("resource-1", WellKnownResourceStates.REPRESENTATIVE_CONTACTED);
-    verify(negotiation)
-        .setStateForResource("resource-2", WellKnownResourceStates.REPRESENTATIVE_CONTACTED);
-
-    ArgumentCaptor<NotificationCreateDTO> notificationCaptor =
-        ArgumentCaptor.forClass(NotificationCreateDTO.class);
-    verify(notificationService).createNotifications(notificationCaptor.capture());
-
-    NotificationCreateDTO notification = notificationCaptor.getValue();
-    assertEquals(1, notification.getUserIds().size());
-    assertTrue(notification.getUserIds().contains(1L));
-  }
-
-  @Test
-  void notifyResourceRepresentatives_WhenNoResourcesNeedProcessing_DoesNotCreateNotifications() {
-    String negotiationId = "NEG-123";
-
-    when(negotiationRepository.findById(negotiationId)).thenReturn(Optional.of(negotiation));
-    when(negotiation.getCurrentState()).thenReturn("IN_PROGRESS");
-    when(negotiation.getResources()).thenReturn(Set.of(resource1, resource2));
-
-    when(resource1.getSourceId()).thenReturn("resource-1");
-    when(resource2.getSourceId()).thenReturn("resource-2");
-
-    // Both resources already have states
-    when(negotiation.getCurrentStateForResource("resource-1"))
-        .thenReturn("REPRESENTATIVE_CONTACTED");
-    when(negotiation.getCurrentStateForResource("resource-2"))
-        .thenReturn("REPRESENTATIVE_UNREACHABLE");
-
-    service.notifyResourceRepresentatives(negotiationId);
-
-    verify(negotiation, never()).setStateForResource(anyString(), anyString());
-    verify(notificationService, never()).createNotifications(any());
-  }
-
-  private Person createPerson(Long id) {
-    Person person = mock(Person.class);
-    when(person.getId()).thenReturn(id);
-    return person;
+  private void negotiationIn(String state) {
+    Negotiation negotiation = new Negotiation();
+    negotiation.setCurrentState(state);
+    when(negotiationRepository.findById(NEGOTIATION_ID)).thenReturn(Optional.of(negotiation));
   }
 }

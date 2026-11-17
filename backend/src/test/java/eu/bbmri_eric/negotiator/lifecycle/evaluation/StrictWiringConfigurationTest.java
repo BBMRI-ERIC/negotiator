@@ -96,7 +96,7 @@ class StrictWiringConfigurationTest {
   @Test
   @DisplayName("configuration handed to an Action that takes none is refused, naming its own kind")
   void bind_whenAnActionThatTakesNoParamsIsHandedConfiguration_isRefusedNamingItsOwnKind() {
-    ActionRegistry registry = actionsUnderALenientMapper(new SpawnResourceLifecyclesAction());
+    ActionRegistry registry = actionsUnderALenientMapper(SpawnActions.startingNothing());
 
     assertThatThrownBy(
             () -> registry.bind(SpawnResourceLifecyclesAction.TYPE_KEY, PARENT_STATE_OVERRIDE))

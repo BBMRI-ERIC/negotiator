@@ -265,22 +265,11 @@ class LifecycleStrategiesTest {
   @DisplayName("spawn is registered, so a Wiring row can name it")
   void spawnResourceLifecycles_isRegisteredSoAWiringRowCanNameIt() {
     ActionRegistry registry =
-        new ActionRegistry(new ObjectMapper(), List.of(new SpawnResourceLifecyclesAction()));
+        new ActionRegistry(new ObjectMapper(), List.of(SpawnActions.startingNothing()));
 
     assertThat(registry.typeKeys()).containsExactly("SPAWN_RESOURCE_LIFECYCLES");
     assertThat(registry.bind("SPAWN_RESOURCE_LIFECYCLES", null).typeKey())
         .isEqualTo("SPAWN_RESOURCE_LIFECYCLES");
-  }
-
-  /** Spawn has no body, and throwing is safer than doing nothing. */
-  @Test
-  @DisplayName("spawn refuses to run, because it has no body")
-  void spawnResourceLifecycles_refusesToRun() {
-    assertThatThrownBy(
-            () -> new SpawnResourceLifecyclesAction().run(committing("APPROVE"), NoParams.INSTANCE))
-        .isInstanceOf(UnsupportedOperationException.class)
-        .hasMessageContaining("not built yet")
-        .hasMessageContaining("negotiation-1");
   }
 
   private static final class RecordingPostVisibility implements PostVisibility {

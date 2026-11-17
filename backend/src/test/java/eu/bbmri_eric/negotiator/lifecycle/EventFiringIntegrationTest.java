@@ -33,9 +33,9 @@ import org.springframework.test.context.event.RecordApplicationEvents;
  * types: {@link EventFiring}, {@link LifecycleRef}, {@link UnstartedLifecycleException} and the
  * {@code graph} types. If it compiles, those types are enough to drive a Lifecycle.
  *
- * <p>The definition rows and the Definition Version Pin are written as SQL. The definition entities
- * are package private, and the pin column is {@code updatable = false} on a link row that already
- * exists. Writing the pin this way does not show how production should write one.
+ * <p>The definition rows and the Definition Version Pin are written as SQL, because the definition
+ * entities are package private. Writing the pin this way does not show how production writes one:
+ * Spawn does.
  *
  * <p>The subject is the seeded Negotiation {@code negotiation-1} and its Resource {@code
  * biobank:1:collection:1}. It is the only seeded pair whose Negotiation is IN_PROGRESS and whose
@@ -520,10 +520,7 @@ class EventFiringIntegrationTest {
         "{}");
   }
 
-  /**
-   * Writes the pin straight onto the link row, because the mapping declares the column {@code
-   * updatable = false} and the row already exists.
-   */
+  /** Writes the pin straight onto the link row, as a test fixture rather than through Spawn. */
   private void pinTheResourceTo(long versionId) {
     jdbc.update(
         "update negotiation_resource_link set lifecycle_definition_id = ?"

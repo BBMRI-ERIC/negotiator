@@ -35,7 +35,7 @@ class UpdatedResourcesHandlerTest {
 
     handler.notify(event);
 
-    verify(resourceNotificationService).notifyResourceRepresentatives(negotiationId);
+    verify(resourceNotificationService).startResourceLifecyclesAndNotify(negotiationId);
   }
 
   @Test
@@ -45,6 +45,6 @@ class UpdatedResourcesHandlerTest {
 
     handler.notify(event);
 
-    verify(resourceNotificationService).notifyResourceRepresentatives(negotiationId);
+    verify(resourceNotificationService).startResourceLifecyclesAndNotify(negotiationId);
   }
 }

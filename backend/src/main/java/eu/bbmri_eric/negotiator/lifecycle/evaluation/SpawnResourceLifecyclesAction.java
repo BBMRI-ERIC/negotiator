@@ -1,24 +1,21 @@
 package eu.bbmri_eric.negotiator.lifecycle.evaluation;
 
+import eu.bbmri_eric.negotiator.lifecycle.ResourceLifecyclesSpawnedEvent;
+import eu.bbmri_eric.negotiator.lifecycle.Spawn;
 import eu.bbmri_eric.negotiator.lifecycle.graph.ActionContext;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 
 /**
- * Starts the Resource Lifecycles of a Negotiation. Only the type key exists so far, so a Wiring row
- * can name it and a Definition Version that uses it can compile. The body throws.
+ * Runs {@link Spawn} for the Negotiation whose Transition committed.
  *
- * <p>The implementation must match how Spawn behaves on the Spring Statemachine path:
+ * <p>It is wired on every Transition that starts Resource work, including a resume, not only on
+ * approval. Spawn starts only the Resources earlier runs did not, so a resume leaves running
+ * Resources where they are.
  *
- * <ul>
- *   <li>It sets {@code REPRESENTATIVE_CONTACTED} for a Resource with a representative and {@code
- *       REPRESENTATIVE_UNREACHABLE} for one without, never the initial {@code SUBMITTED}. Starting
- *       at {@code SUBMITTED} would leave representatives with no Possible Events.
- *   <li>It runs on every arrival at {@code IN_PROGRESS}, including a resume, not only on
- *       approval.
- *   <li>It publishes {@code ResourceLifecyclesSpawnedEvent} and not {@code
- *       ResourceStateChangeEvent}, which would add one notification and one webhook delivery per
- *       Resource.
- * </ul>
+ * <p>When it started anything, it publishes one {@link ResourceLifecyclesSpawnedEvent} naming the
+ * representatives it contacted, and never a {@code ResourceStateChangeEvent}.
  *
  * <p>It takes no params because the Negotiation's own Resources decide what to spawn, and
  * Resource-scope definitions carry no Spawn configuration.
@@ -27,6 +24,19 @@ import org.springframework.stereotype.Component;
 class SpawnResourceLifecyclesAction implements Action<NoParams> {
 
   static final String TYPE_KEY = "SPAWN_RESOURCE_LIFECYCLES";
+
+  private final Spawn spawn;
+  private final ApplicationEventPublisher publisher;
+
+  /**
+   * {@code spawn} is lazy because Spawn resolves Definition Versions, Definition Compilation needs
+   * the Action catalogue, and the catalogue holds this Action. An eager reference would close that
+   * loop at startup.
+   */
+  SpawnResourceLifecyclesAction(@Lazy Spawn spawn, ApplicationEventPublisher publisher) {
+    this.spawn = spawn;
+    this.publisher = publisher;
+  }
 
   @Override
   public String typeKey() {
@@ -40,13 +50,12 @@ class SpawnResourceLifecyclesAction implements Action<NoParams> {
 
   @Override
   public void run(ActionContext context, NoParams params) {
-    throw new UnsupportedOperationException(
-        ("Spawning Resource Lifecycles is not built yet. This strategy is registered so that a "
-                + "Wiring row naming '%s' can compile. Asked to spawn for Negotiation %s on %s. "
-                + "Read this class's javadoc before implementing it.")
-            .formatted(
-                TYPE_KEY,
-                context.evaluation().subject().negotiationId(),
-                context.committed().event()));
+    String negotiationId = context.evaluation().subject().negotiationId();
+    Spawn.Started started = spawn.startResourceLifecycles(negotiationId);
+    if (!started.isEmpty()) {
+      publisher.publishEvent(
+          new ResourceLifecyclesSpawnedEvent(
+              this, negotiationId, started.contactedRepresentatives()));
+    }
   }
 }

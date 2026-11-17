@@ -37,7 +37,7 @@ class NegotiationInProgressHandlerTest {
 
     handler.notify(event);
 
-    verify(resourceNotificationService).notifyResourceRepresentatives(negotiationId);
+    verify(resourceNotificationService).startResourceLifecyclesAndNotify(negotiationId);
   }
 
   @Test
@@ -48,7 +48,7 @@ class NegotiationInProgressHandlerTest {
 
     handler.notify(event);
 
-    verify(resourceNotificationService, never()).notifyResourceRepresentatives(anyString());
+    verify(resourceNotificationService, never()).startResourceLifecyclesAndNotify(anyString());
   }
 
   @Test
@@ -60,6 +60,6 @@ class NegotiationInProgressHandlerTest {
 
     handler.notify(event);
 
-    verify(resourceNotificationService).notifyResourceRepresentatives(negotiationId);
+    verify(resourceNotificationService).startResourceLifecyclesAndNotify(negotiationId);
   }
 }

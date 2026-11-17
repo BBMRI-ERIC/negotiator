@@ -5,6 +5,10 @@ import jakarta.transaction.Transactional;
 import lombok.extern.apachecommons.CommonsLog;
 import org.springframework.stereotype.Component;
 
+/**
+ * Starts the Lifecycles of Resources linked to a Negotiation that is already IN_PROGRESS, pinning
+ * them against the versions active now, and notifies their representatives.
+ */
 @Component
 @CommonsLog
 class UpdatedResourcesHandler implements NotificationStrategy<NewResourcesAddedEvent> {
@@ -23,6 +27,6 @@ class UpdatedResourcesHandler implements NotificationStrategy<NewResourcesAddedE
   @Override
   @Transactional
   public void notify(NewResourcesAddedEvent event) {
-    resourceNotificationService.notifyResourceRepresentatives(event.getNegotiationId());
+    resourceNotificationService.startResourceLifecyclesAndNotify(event.getNegotiationId());
   }
 }

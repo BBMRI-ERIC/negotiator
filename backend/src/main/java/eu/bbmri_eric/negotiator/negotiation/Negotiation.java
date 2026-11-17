@@ -211,6 +211,18 @@ public class Negotiation extends AuditEntity {
   }
 
   /**
+   * Records the Definition Version Pin of a linked Resource's Lifecycle. Spawn does this once per
+   * Resource, and a pin never changes afterwards.
+   *
+   * @param resourceId the source/external ID of the Resource. Not the internal ID!
+   * @throws java.lang.IllegalArgumentException if the resource is not part of the Negotiation
+   * @throws java.lang.IllegalStateException if the Resource is already pinned
+   */
+  public void pinResource(String resourceId, long definitionVersionId) {
+    linkFor(resourceId).pin(definitionVersionId);
+  }
+
+  /**
    * Sets the current state for a liked Resource, naming the State as a string.
    *
    * @param resourceId the source/external ID of the Resource. Not the internal ID!

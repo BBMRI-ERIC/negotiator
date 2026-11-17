@@ -1,22 +1,18 @@
 package eu.bbmri_eric.negotiator.notification.internal;
 
 import eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException;
-import eu.bbmri_eric.negotiator.governance.resource.Resource;
+import eu.bbmri_eric.negotiator.lifecycle.Spawn;
 import eu.bbmri_eric.negotiator.lifecycle.WellKnownNegotiationStates;
-import eu.bbmri_eric.negotiator.lifecycle.WellKnownResourceStates;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
 import eu.bbmri_eric.negotiator.notification.NotificationCreateDTO;
 import eu.bbmri_eric.negotiator.notification.NotificationService;
-import eu.bbmri_eric.negotiator.user.Person;
-import java.util.HashSet;
+import java.util.Collection;
 import java.util.List;
-import java.util.Objects;
-import java.util.Set;
 import lombok.extern.apachecommons.CommonsLog;
 import org.springframework.stereotype.Service;
 
-/** Service for handling resource state management and representative notifications. */
+/** Starts Resource Lifecycles when Resource work begins, and tells their representatives. */
 @Service
 @CommonsLog
 class ResourceNotificationService {
@@ -27,41 +23,29 @@ class ResourceNotificationService {
 
   private final NotificationService notificationService;
   private final NegotiationRepository negotiationRepository;
+  private final Spawn spawn;
 
   ResourceNotificationService(
-      NotificationService notificationService, NegotiationRepository negotiationRepository) {
+      NotificationService notificationService,
+      NegotiationRepository negotiationRepository,
+      Spawn spawn) {
     this.notificationService = notificationService;
     this.negotiationRepository = negotiationRepository;
+    this.spawn = spawn;
   }
 
   /**
-   * Handles resource state management for negotiations moving to IN_PROGRESS status. Sets initial
-   * states for resources without existing states.
+   * Starts the Resource Lifecycles of an IN_PROGRESS Negotiation that have not started, through
+   * {@link Spawn}, and notifies the representatives it contacted. Does nothing for a Negotiation in
+   * any other State.
    */
-  public void notifyResourceRepresentatives(String negotiationId) {
-    handleResourceStateManagement(negotiationId);
-  }
-
-  private void handleResourceStateManagement(String negotiationId) {
+  public void startResourceLifecyclesAndNotify(String negotiationId) {
     Negotiation negotiation = findNegotiation(negotiationId);
     if (!WellKnownNegotiationStates.IN_PROGRESS.equals(negotiation.getCurrentState())) {
       return;
     }
-    Set<Person> contactedRepresentatives = new HashSet<>();
-    for (Resource resource : negotiation.getResources()) {
-      if (Objects.nonNull(negotiation.getCurrentStateForResource(resource.getSourceId()))) {
-        continue;
-      }
-      if (resource.getRepresentatives().isEmpty()) {
-        negotiation.setStateForResource(
-            resource.getSourceId(), WellKnownResourceStates.REPRESENTATIVE_UNREACHABLE);
-      } else {
-        negotiation.setStateForResource(
-            resource.getSourceId(), WellKnownResourceStates.REPRESENTATIVE_CONTACTED);
-        contactedRepresentatives.addAll(resource.getRepresentatives());
-      }
-    }
-    notifyRepresentatives(negotiationId, contactedRepresentatives);
+    Spawn.Started started = spawn.startResourceLifecycles(negotiationId);
+    notifyRepresentatives(negotiationId, started.contactedRepresentatives());
   }
 
   private Negotiation findNegotiation(String negotiationId) {
@@ -70,17 +54,15 @@ class ResourceNotificationService {
         .orElseThrow(() -> new EntityNotFoundException(negotiationId));
   }
 
-  private void notifyRepresentatives(String negotiationId, Set<Person> representatives) {
-    List<Long> representativeIds =
-        representatives.stream().filter(Objects::nonNull).map(Person::getId).toList();
-
+  /** Tells each representative that a request now needs their attention. */
+  void notifyRepresentatives(String negotiationId, Collection<Long> representativeIds) {
     if (!representativeIds.isEmpty()) {
       NotificationCreateDTO notification =
-          new NotificationCreateDTO(representativeIds, TITLE, BODY, negotiationId);
+          new NotificationCreateDTO(List.copyOf(representativeIds), TITLE, BODY, negotiationId);
       notificationService.createNotifications(notification);
       log.info(
           "Notified "
-              + representatives.size()
+              + representativeIds.size()
               + " representatives about new negotiation: "
               + negotiationId);
     }

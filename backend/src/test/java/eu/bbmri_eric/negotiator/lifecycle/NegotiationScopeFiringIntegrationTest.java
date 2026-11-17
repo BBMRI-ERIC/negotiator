@@ -294,7 +294,7 @@ class NegotiationScopeFiringIntegrationTest {
         RESOURCE_ROW_ID);
   }
 
-  /** Straight SQL, because the mapping declares the column {@code updatable = false}. */
+  /** Straight SQL, as a test fixture rather than through Spawn. */
   private void pinTheResourceTo(long versionId) {
     jdbc.update(
         "update negotiation_resource_link set lifecycle_definition_id = ?"
