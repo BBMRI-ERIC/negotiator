@@ -1,26 +1,21 @@
 package eu.bbmri_eric.negotiator.unit.model;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import eu.bbmri_eric.negotiator.governance.resource.Resource;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceLifecycleRecord;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceState;
 import org.junit.jupiter.api.Test;
 
 public class NegotiationResourceLifecycleRecordTest {
 
   @Test
-  void buildAllParametersOK() {
+  void reaching_referencesTheResourceAndTheState() {
     Resource resource = new Resource();
 
-    NegotiationResourceLifecycleRecord negotiationResourceLifecycleRecord =
-        NegotiationResourceLifecycleRecord.builder()
-            .resource(resource)
-            .changedTo(NegotiationResourceState.RESOURCE_UNAVAILABLE)
-            .build();
-    assertSame(resource, negotiationResourceLifecycleRecord.getResource());
-    assertEquals(
-        NegotiationResourceState.RESOURCE_UNAVAILABLE,
-        negotiationResourceLifecycleRecord.getChangedTo());
+    NegotiationResourceLifecycleRecord record =
+        NegotiationResourceLifecycleRecord.reaching(resource, 42L);
+    assertSame(resource, record.getResource());
+    assertEquals(42L, record.getStateId());
   }
 }

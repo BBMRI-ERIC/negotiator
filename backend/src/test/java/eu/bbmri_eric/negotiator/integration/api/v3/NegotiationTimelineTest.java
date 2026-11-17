@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
 import eu.bbmri_eric.negotiator.util.IntegrationTest;
@@ -25,6 +26,7 @@ import org.springframework.web.context.WebApplicationContext;
 @IntegrationTest(loadTestData = true)
 class NegotiationTimelineTest {
   @Autowired private WebApplicationContext context;
+  @Autowired LifecycleReferences lifecycleReferences;
   @Autowired private NegotiationRepository negotiationRepository;
   private MockMvc mockMvc;
 
@@ -60,7 +62,9 @@ class NegotiationTimelineTest {
             .orElseThrow(() -> new EntityNotFoundException("Negotiation not found"));
     assertFalse(negotiation.getNegotiationResourceLifecycleRecords().isEmpty());
     negotiation.setStateForResource(
-        negotiation.getResources().stream().findFirst().get().getSourceId(), "RESOURCE_AVAILABLE");
+        negotiation.getResources().stream().findFirst().get().getSourceId(),
+        "RESOURCE_AVAILABLE",
+        lifecycleReferences);
     assertFalse(negotiation.getLifecycleHistory().isEmpty());
 
     // Act & Assert: Perform the request and verify the response
@@ -96,9 +100,9 @@ class NegotiationTimelineTest {
             .findById("negotiation-1")
             .orElseThrow(() -> new EntityNotFoundException("Negotiation not found"));
     String sourceId = negotiation.getResources().stream().findFirst().get().getSourceId();
-    negotiation.setStateForResource(sourceId, "REPRESENTATIVE_CONTACTED");
-    negotiation.setStateForResource(sourceId, "REPRESENTATIVE_UNREACHABLE");
-    negotiation.setStateForResource(sourceId, "CHECKING_AVAILABILITY");
+    negotiation.setStateForResource(sourceId, "REPRESENTATIVE_CONTACTED", lifecycleReferences);
+    negotiation.setStateForResource(sourceId, "REPRESENTATIVE_UNREACHABLE", lifecycleReferences);
+    negotiation.setStateForResource(sourceId, "CHECKING_AVAILABILITY", lifecycleReferences);
 
     mockMvc
         .perform(MockMvcRequestBuilders.get("/v3/negotiations/negotiation-1/timeline"))

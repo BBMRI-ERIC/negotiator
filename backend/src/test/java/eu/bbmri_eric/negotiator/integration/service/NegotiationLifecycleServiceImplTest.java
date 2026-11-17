@@ -24,6 +24,7 @@ import eu.bbmri_eric.negotiator.info_requirement.InformationRequirementRepositor
 import eu.bbmri_eric.negotiator.info_submission.InformationSubmission;
 import eu.bbmri_eric.negotiator.info_submission.InformationSubmissionRepository;
 import eu.bbmri_eric.negotiator.integration.api.v3.TestUtils;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationService;
@@ -66,6 +67,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class NegotiationLifecycleServiceImplTest {
 
   @Autowired NegotiationLifecycleServiceImpl negotiationLifecycleService;
+  @Autowired LifecycleReferences lifecycleReferences;
   @Autowired ResourceLifecycleService resourceLifecycleService;
   @Autowired NegotiationRepository negotiationRepository;
   @Autowired NegotiationService negotiationService;
@@ -88,7 +90,12 @@ public class NegotiationLifecycleServiceImplTest {
         negotiation.getNegotiationResourceLifecycleRecords();
     Assertions.assertNotNull(
         records.stream()
-            .filter(r -> r.getChangedTo().equals(negotiationResourceState))
+            .filter(
+                r ->
+                    lifecycleReferences
+                        .state(r.getStateId())
+                        .name()
+                        .equals(negotiationResourceState.name()))
             .findFirst());
   }
 
@@ -286,7 +293,12 @@ public class NegotiationLifecycleServiceImplTest {
     assertThat(history).hasSize(2);
     assertTrue(
         history.stream()
-            .anyMatch(record -> record.getChangedTo().equals(NegotiationState.IN_PROGRESS)));
+            .anyMatch(
+                record ->
+                    lifecycleReferences
+                        .state(record.getStateId())
+                        .name()
+                        .equals(NegotiationState.IN_PROGRESS.name())));
   }
 
   @Test
@@ -443,7 +455,8 @@ public class NegotiationLifecycleServiceImplTest {
     assertEquals(
         Set.of(),
         resourceLifecycleService.getPossibleEvents(negotiation.getId(), "biobank:1:collection:1"));
-    negotiation.setStateForResource("biobank:1:collection:1", "RESOURCE_AVAILABLE");
+    negotiation.setStateForResource(
+        "biobank:1:collection:1", "RESOURCE_AVAILABLE", lifecycleReferences);
     assertEquals(
         Set.of(),
         resourceLifecycleService.getPossibleEvents(negotiation.getId(), "biobank:1:collection:1"));

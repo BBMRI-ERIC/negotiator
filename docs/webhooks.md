@@ -37,8 +37,7 @@ All webhook operations and payload schemas are documented under the `Webhooks` s
 In a `negotiation.state.updated` payload, `data.event` names the lifecycle event that moved the
 negotiation. A person concludes a negotiation with `CONCLUDE`. A negotiation that concludes by itself,
 because every one of its resources has finished, is reported with the event `AUTO_CONCLUDE`, from
-`IN_PROGRESS` to `CONCLUDED`. Negotiations created before this event existed still report an
-automatic conclusion as `CONCLUDE`.
+`IN_PROGRESS` to `CONCLUDED`.
 
 ## Headers
 

@@ -3,7 +3,6 @@ package eu.bbmri_eric.negotiator.negotiation.mappers;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import eu.bbmri_eric.negotiator.lifecycle.WellKnownNegotiationStates;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationCreateDTO;
 import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationDTO;
@@ -61,13 +60,6 @@ public class NegotiationModelMapper {
     TypeMap<NegotiationCreateDTO, Negotiation> createDTOToEntity =
         modelMapper.createTypeMap(NegotiationCreateDTO.class, Negotiation.class);
 
-    Converter<Boolean, String> currentStateConverter = c -> initialStateFor(c.getSource());
-    createDTOToEntity.addMappings(
-        mapper ->
-            mapper
-                .using(currentStateConverter)
-                .map(NegotiationCreateDTO::isDraft, Negotiation::setCurrentState));
-
     Converter<Boolean, Boolean> publicPostsConverter = c -> publicPostsConverter(c.getSource());
     createDTOToEntity.addMappings(
         mapper ->
@@ -96,11 +88,6 @@ public class NegotiationModelMapper {
       return "";
     }
     return currentState;
-  }
-
-  /** The State a Negotiation is created in. */
-  private String initialStateFor(boolean isDraft) {
-    return isDraft ? WellKnownNegotiationStates.DRAFT : WellKnownNegotiationStates.SUBMITTED;
   }
 
   private boolean publicPostsConverter(boolean isDraft) {

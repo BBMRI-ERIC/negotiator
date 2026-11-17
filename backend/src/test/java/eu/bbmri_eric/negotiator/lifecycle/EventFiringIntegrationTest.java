@@ -65,12 +65,6 @@ class EventFiringIntegrationTest {
   private static final long REPRESENTATIVE = 109L;
   private static final long CREATOR = 108L;
 
-  /**
-   * The State names must exist in the legacy {@code NegotiationResourceState} enum. The Lifecycle
-   * Record stores its State as that enum and {@code
-   * NegotiationResourceLifecycleRecord.forStateNamed} resolves names with {@code valueOf}, so a
-   * graph with invented names compiles, evaluates and is permitted, then fails at the append.
-   */
   private static final String INITIAL = "SUBMITTED";
 
   private static final String CONTACTED = "REPRESENTATIVE_CONTACTED";
@@ -170,7 +164,8 @@ class EventFiringIntegrationTest {
   @Test
   @DisplayName("a permitted Event writes the new State, appends one record, and runs the chain")
   void fire_whenPermitted_commitsTheMoveAndRunsTheActions() {
-    pinTheResourceTo(writeTheResourceFlow());
+    long version = writeTheResourceFlow();
+    pinTheResourceTo(version);
     int recordsBefore = lifecycleRecordsForTheResource();
 
     EvaluationOutcome outcome = firing.fire(subject(), CONTACT, person(REPRESENTATIVE));
@@ -181,6 +176,9 @@ class EventFiringIntegrationTest {
         .as("exactly one Lifecycle Record, not none and not one per Action")
         .isEqualTo(recordsBefore + 1);
     assertThat(lastLifecycleRecordState()).isEqualTo(CONTACTED);
+    assertThat(lastLifecycleRecordVersion())
+        .as("the Record references the State in the pinned Definition Version")
+        .isEqualTo(version);
   }
 
   @Test
@@ -394,6 +392,11 @@ class EventFiringIntegrationTest {
       "an unpinned Resource Lifecycle is refused by name, not judged against the active version")
   void fire_whenTheLifecycleIsUnpinned_isRefusedByName() {
     writeTheResourceFlow();
+    jdbc.update(
+        "update negotiation_resource_link set lifecycle_definition_id = null"
+            + " where negotiation_id = ? and resource_id = ?",
+        NEGOTIATION,
+        RESOURCE_ROW_ID);
 
     assertThatThrownBy(() -> firing.possibleEvents(subject(), admin()))
         .isInstanceOf(UnstartedLifecycleException.class)
@@ -486,9 +489,20 @@ class EventFiringIntegrationTest {
 
   private String lastLifecycleRecordState() {
     return jdbc.queryForObject(
-        "select changed_to from negotiation_resource_lifecycle_record"
-            + " where negotiation_id = ? and resource_id = ? order by id desc limit 1",
+        "select s.name from negotiation_resource_lifecycle_record r"
+            + " join state s on s.id = r.state_id"
+            + " where r.negotiation_id = ? and r.resource_id = ? order by r.id desc limit 1",
         String.class,
+        NEGOTIATION,
+        RESOURCE_ROW_ID);
+  }
+
+  private long lastLifecycleRecordVersion() {
+    return jdbc.queryForObject(
+        "select s.lifecycle_definition_id from negotiation_resource_lifecycle_record r"
+            + " join state s on s.id = r.state_id"
+            + " where r.negotiation_id = ? and r.resource_id = ? order by r.id desc limit 1",
+        Long.class,
         NEGOTIATION,
         RESOURCE_ROW_ID);
   }

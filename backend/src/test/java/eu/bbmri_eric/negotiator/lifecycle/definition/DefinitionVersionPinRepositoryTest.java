@@ -31,8 +31,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * Version leaves work in progress on the graph it started under.
  *
  * <p>The class sits in the definition package because it needs the package-private {@link
- * LifecycleDefinitionRepository} to create a row to point at. It loads the test seed because
- * several tests cover rows that predate the column.
+ * LifecycleDefinitionRepository} to create a row to point at. It loads the test seed for a Resource
+ * and a Discovery Service to build Negotiations from.
  *
  * <p>Both pins point at the one {@code NEGOTIATION}-scoped definition the fixtures build. The
  * schema does not check a pin against a Definition Version's {@code scope}, because Definition
@@ -72,15 +72,14 @@ class DefinitionVersionPinRepositoryTest {
   }
 
   /**
-   * A Negotiation with no pin is a valid row, because the column sits on a table with existing rows
-   * that have no pin.
+   * Every Negotiation is pinned, drafts included, because the pin is taken at creation and the
+   * V40.7 migration pinned every Negotiation created before pins existed.
    */
   @Test
-  void save_negotiationWithoutAPin_isAccepted() {
-    Negotiation saved = negotiations.saveAndFlush(negotiationPinnedTo(null));
-    entityManager.clear();
-
-    assertNull(negotiations.findById(saved.getId()).orElseThrow().getLifecycleDefinitionId());
+  void save_negotiationWithoutAPin_isRefused() {
+    assertThrows(
+        DataIntegrityViolationException.class,
+        () -> negotiations.saveAndFlush(negotiationPinnedTo(null)));
   }
 
   /**
@@ -90,7 +89,7 @@ class DefinitionVersionPinRepositoryTest {
    */
   @Test
   void save_resourceLinkPinnedToADefinition_roundTrips() {
-    Negotiation negotiation = negotiations.saveAndFlush(negotiationPinnedTo(null));
+    Negotiation negotiation = negotiations.saveAndFlush(negotiationPinnedTo(definition.getId()));
     entityManager.persist(
         new NegotiationResourceLink(negotiation, resource, "SUBMITTED", definition.getId()));
     entityManager.flush();
@@ -108,7 +107,7 @@ class DefinitionVersionPinRepositoryTest {
    */
   @Test
   void save_resourceLinkWithoutAPin_isAccepted() {
-    Negotiation negotiation = negotiations.saveAndFlush(negotiationPinnedTo(null));
+    Negotiation negotiation = negotiations.saveAndFlush(negotiationPinnedTo(definition.getId()));
     entityManager.persist(new NegotiationResourceLink(negotiation, resource, "SUBMITTED"));
     entityManager.flush();
     entityManager.clear();
@@ -117,21 +116,6 @@ class DefinitionVersionPinRepositoryTest {
         entityManager.find(
             NegotiationResourceLink.class, new NegotiationResourceLinkId(negotiation, resource));
     assertNull(found.getLifecycleDefinitionId());
-  }
-
-  /**
-   * Rows written before the column existed load with a null pin. The seed runs after the migration
-   * and names neither column, so this also asserts that neither column has a default.
-   */
-  @Test
-  void load_seededRowsThatPredateTheColumn_haveANullPin() {
-    Negotiation seeded = negotiations.findById("negotiation-1").orElseThrow();
-    assertNull(seeded.getLifecycleDefinitionId());
-    assertNull(
-        jdbcTemplate.queryForObject(
-            "SELECT lifecycle_definition_id FROM negotiation_resource_link"
-                + " WHERE negotiation_id = 'negotiation-1'",
-            Long.class));
   }
 
   /**
@@ -183,7 +167,8 @@ class DefinitionVersionPinRepositoryTest {
   /** The same, through a Resource's pin. */
   @Test
   void delete_aDefinitionPinnedByAResourceLink_isRefused() {
-    Negotiation negotiation = negotiations.saveAndFlush(negotiationPinnedTo(null));
+    Negotiation negotiation =
+        negotiations.saveAndFlush(negotiationPinnedTo(seededNegotiationVersion()));
     entityManager.persist(
         new NegotiationResourceLink(negotiation, resource, "SUBMITTED", definition.getId()));
     entityManager.flush();
@@ -194,6 +179,11 @@ class DefinitionVersionPinRepositoryTest {
           definitions.delete(definition);
           definitions.flush();
         });
+  }
+
+  private long seededNegotiationVersion() {
+    return jdbcTemplate.queryForObject(
+        "SELECT id FROM lifecycle_definition WHERE family_key = 'default-negotiation'", Long.class);
   }
 
   private Negotiation negotiationPinnedTo(Long definitionId) {

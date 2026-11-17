@@ -53,6 +53,7 @@ class NegotiationCreationPinIntegrationTest {
     DefinitionRows rows = new DefinitionRows(jdbc);
     rows.retireTheSeed();
     long version2 = rows.writeVersion("default-negotiation", "NEGOTIATION", 2, true, false);
+    rows.writeState(version2, "SUBMITTED", true, false);
 
     NegotiationDTO created =
         negotiationService.create(TestUtils.createNegotiation("request-2", false), CREATOR);

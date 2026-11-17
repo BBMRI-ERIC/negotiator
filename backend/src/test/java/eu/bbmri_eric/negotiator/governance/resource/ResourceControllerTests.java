@@ -28,6 +28,7 @@ import eu.bbmri_eric.negotiator.info_requirement.InformationRequirementService;
 import eu.bbmri_eric.negotiator.info_submission.InformationSubmission;
 import eu.bbmri_eric.negotiator.info_submission.InformationSubmissionRepository;
 import eu.bbmri_eric.negotiator.integration.api.v3.TestUtils;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceEvent;
@@ -61,6 +62,7 @@ public class ResourceControllerTests {
   private static final long DEFAULT_DISCOVERY_SERVICE_ID = 1L;
 
   @Autowired private WebApplicationContext context;
+  @Autowired LifecycleReferences lifecycleReferences;
   @Autowired private ResourceRepository repository;
   @Autowired private OrganizationRepository organizationRepository;
   @Autowired private DiscoveryServiceRepository discoveryServiceRepository;
@@ -224,7 +226,8 @@ public class ResourceControllerTests {
   void getAllResources_approvedNegotiation_resourceContainsLifecycleLinks() throws Exception {
     Negotiation negotiation = negotiationRepository.findAll().stream().findFirst().get();
     Resource resource = negotiation.getResources().iterator().next();
-    negotiation.setStateForResource(resource.getSourceId(), "REPRESENTATIVE_CONTACTED");
+    negotiation.setStateForResource(
+        resource.getSourceId(), "REPRESENTATIVE_CONTACTED", lifecycleReferences);
     negotiationRepository.save(negotiation);
     mockMvc
         .perform(
@@ -260,7 +263,8 @@ public class ResourceControllerTests {
   void getAllResources_approvedNegotiation_resourceContainsAllLinks() throws Exception {
     Negotiation negotiation = negotiationRepository.findAll().stream().findFirst().get();
     Resource resource = negotiation.getResources().iterator().next();
-    negotiation.setStateForResource(resource.getSourceId(), "REPRESENTATIVE_CONTACTED");
+    negotiation.setStateForResource(
+        resource.getSourceId(), "REPRESENTATIVE_CONTACTED", lifecycleReferences);
     negotiationRepository.save(negotiation);
     mockMvc
         .perform(

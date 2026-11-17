@@ -19,6 +19,7 @@ import eu.bbmri_eric.negotiator.governance.resource.dto.ResourceResponseModel;
 import eu.bbmri_eric.negotiator.governance.resource.dto.ResourceUpdateDTO;
 import eu.bbmri_eric.negotiator.governance.resource.dto.ResourceWithOrgDTO;
 import eu.bbmri_eric.negotiator.governance.resource.dto.ResourceWithStatusDTO;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.lifecycle.WellKnownNegotiationStates;
 import eu.bbmri_eric.negotiator.lifecycle.WellKnownResourceEvents;
 import eu.bbmri_eric.negotiator.lifecycle.WellKnownResourceStates;
@@ -58,6 +59,7 @@ public class ResourceServiceImpl implements ResourceService {
   private final DiscoveryServiceRepository discoveryServiceRepository;
   private final OrganizationRepository organizationRepository;
   private final NegotiationAccessManager negotiationAccessManager;
+  private final LifecycleReferences lifecycleReferences;
 
   private static final long DEFAULT_ACCESS_FORM_ID = 1L;
 
@@ -71,7 +73,8 @@ public class ResourceServiceImpl implements ResourceService {
       AccessFormRepository accessFormRepository,
       DiscoveryServiceRepository discoveryServiceRepository,
       OrganizationRepository organizationRepository,
-      NegotiationAccessManager negotiationAccessManager) {
+      NegotiationAccessManager negotiationAccessManager,
+      LifecycleReferences lifecycleReferences) {
     this.networkRepository = networkRepository;
     this.repository = repository;
     this.personRepository = personRepository;
@@ -82,6 +85,7 @@ public class ResourceServiceImpl implements ResourceService {
     this.discoveryServiceRepository = discoveryServiceRepository;
     this.organizationRepository = organizationRepository;
     this.negotiationAccessManager = negotiationAccessManager;
+    this.lifecycleReferences = lifecycleReferences;
   }
 
   private static boolean isStateMachineInitialized(String state) {
@@ -92,9 +96,11 @@ public class ResourceServiceImpl implements ResourceService {
     return WellKnownResourceStates.SUBMITTED.equals(state) && before == null;
   }
 
-  private static void addAnyNewResourcesToNegotiation(
+  private static Set<Resource> addAnyNewResourcesToNegotiation(
       Set<Resource> resourcesToUpdate, Negotiation negotiation) {
-    if (!negotiation.getResources().containsAll(resourcesToUpdate)) {
+    Set<Resource> added = new HashSet<>(resourcesToUpdate);
+    added.removeAll(negotiation.getResources());
+    if (!added.isEmpty()) {
       if (!AuthenticatedUserContext.isCurrentlyAuthenticatedUserAdmin()
           && !(negotiation
                   .getCreatedBy()
@@ -106,6 +112,26 @@ public class ResourceServiceImpl implements ResourceService {
 
       negotiation.addResources(resourcesToUpdate);
     }
+    return added;
+  }
+
+  private static boolean isRunning(Negotiation negotiation) {
+    String state = negotiation.getCurrentState();
+    return state.equals(WellKnownNegotiationStates.IN_PROGRESS)
+        || state.equals(WellKnownNegotiationStates.PAUSED);
+  }
+
+  /**
+   * Pins each newly linked Resource of a running Negotiation to the active Resource version, so a
+   * State written onto it in the same request references its own Definition Version and Feedback
+   * counts it as started. Resolves only when something needs a pin.
+   */
+  private void pinTheNewLinks(Negotiation negotiation, Set<Resource> added) {
+    if (added.isEmpty() || !isRunning(negotiation)) {
+      return;
+    }
+    long version = lifecycleReferences.pinForNewResourceLink();
+    added.forEach(resource -> negotiation.pinResource(resource.getSourceId(), version));
   }
 
   @Override
@@ -156,7 +182,8 @@ public class ResourceServiceImpl implements ResourceService {
       String negotiationId, UpdateResourcesDTO updateResourcesDTO) {
     Negotiation negotiation = fetchNegotiationFromDB(negotiationId);
     Set<Resource> resourcesToUpdate = fetchResourcesFromDB(updateResourcesDTO.getResourceIds());
-    addAnyNewResourcesToNegotiation(resourcesToUpdate, negotiation);
+    Set<Resource> added = addAnyNewResourcesToNegotiation(resourcesToUpdate, negotiation);
+    pinTheNewLinks(negotiation, added);
     if (!negotiation.getCurrentState().equals(WellKnownNegotiationStates.DRAFT)) {
       setStatusForUpdatedResources(negotiation, resourcesToUpdate, updateResourcesDTO.getState());
     }
@@ -176,9 +203,9 @@ public class ResourceServiceImpl implements ResourceService {
   private void updateResourceStatus(Negotiation negotiation, String state, Resource resource) {
     String before = negotiation.getCurrentStateForResource(resource.getSourceId());
     if (isUninitialized(state, before)) {
-      negotiation.setStateForResource(resource.getSourceId(), state);
+      negotiation.setStateForResource(resource.getSourceId(), state, lifecycleReferences);
     } else if (isStateMachineInitialized(state)) {
-      negotiation.setStateForResource(resource.getSourceId(), state);
+      negotiation.setStateForResource(resource.getSourceId(), state, lifecycleReferences);
       applicationEventPublisher.publishEvent(
           new ResourceStateChangeEvent(
               this,

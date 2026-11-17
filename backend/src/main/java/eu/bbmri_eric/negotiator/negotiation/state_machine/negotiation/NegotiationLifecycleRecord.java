@@ -4,8 +4,6 @@ import eu.bbmri_eric.negotiator.common.AuditEntity;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationTimelineEvent;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -28,22 +26,20 @@ public final class NegotiationLifecycleRecord extends AuditEntity
   @Column(name = "id")
   private Long id;
 
-  @Enumerated(EnumType.STRING)
-  private NegotiationState changedTo;
+  /**
+   * The row id of the State reached, in the Definition Version the Negotiation is pinned to. A
+   * plain id rather than an association, because the State belongs to the Lifecycle.
+   */
+  @Column(name = "state_id", nullable = false, updatable = false)
+  private Long stateId;
 
   /**
-   * A record of the Negotiation reaching the State with this name.
+   * A record of the Negotiation reaching this State.
    *
-   * <p>{@link eu.bbmri_eric.negotiator.negotiation.Negotiation} carries its State as a name, but
-   * this row stores an enum, so the name is converted here, next to the enums. A name that matches
-   * no State fails here instead of reaching the history table. Null stays null.
-   *
-   * @param stateName the name of the State reached, or null
+   * @param stateId the row id of the State reached, in the Negotiation's pinned Definition Version
    */
-  public static NegotiationLifecycleRecord forStateNamed(String stateName) {
-    return NegotiationLifecycleRecord.builder()
-        .changedTo(stateName == null ? null : NegotiationState.valueOf(stateName))
-        .build();
+  public static NegotiationLifecycleRecord reaching(long stateId) {
+    return NegotiationLifecycleRecord.builder().stateId(stateId).build();
   }
 
   @Override
@@ -52,9 +48,8 @@ public final class NegotiationLifecycleRecord extends AuditEntity
   }
 
   @Override
-  public String getText() {
-    return "%s changed the status of the Negotiation to %s"
-        .formatted(getTriggeredBy(), changedTo.getLabel());
+  public String getText(String stateLabel) {
+    return "%s changed the status of the Negotiation to %s".formatted(getTriggeredBy(), stateLabel);
   }
 
   @Override

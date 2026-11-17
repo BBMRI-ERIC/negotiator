@@ -1,5 +1,6 @@
 package eu.bbmri_eric.negotiator.lifecycle.firing;
 
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.lifecycle.evaluation.EvaluationOutcome;
 import eu.bbmri_eric.negotiator.lifecycle.evaluation.TransitionEvaluator;
 import eu.bbmri_eric.negotiator.lifecycle.graph.ActionContext;
@@ -34,6 +35,7 @@ class EventFiringImpl implements EventFiring {
   private final TransitionEvaluator evaluator;
   private final NegotiationRepository negotiations;
   private final ApplicationEventPublisher publisher;
+  private final LifecycleReferences lifecycleReferences;
 
   /**
    * One transaction covers the read, the judgement and the commit. The commit writes through the
@@ -71,10 +73,8 @@ class EventFiringImpl implements EventFiring {
    * the State and its Lifecycle Record in one call, so the rule that arriving at the initial State
    * appends no record lives in one place.
    *
-   * <p>The committed State must still exist in {@code NegotiationResourceState} or {@code
-   * NegotiationState}. The Lifecycle Records resolve their State through {@code valueOf}, so a
-   * Definition Version with a new State name compiles and is permitted, then fails here. Check this
-   * before seeding new State names.
+   * <p>The Lifecycle Record references the State reached in the Definition Version the Lifecycle is
+   * pinned to, the version this move was judged against.
    *
    * <p>Only this commit publishes a {@code ResourceStateChangeEvent}. Spawn, an Action, starts
    * Resource Lifecycles without one.
@@ -91,9 +91,10 @@ class EventFiringImpl implements EventFiring {
 
     switch (lifecycle) {
       case LifecycleRef.ResourceLifecycle resource ->
-          negotiation.setStateForResource(resource.resourceId(), transition.toState());
+          negotiation.setStateForResource(
+              resource.resourceId(), transition.toState(), lifecycleReferences);
       case LifecycleRef.NegotiationLifecycle ignored ->
-          negotiation.setCurrentState(transition.toState());
+          negotiation.setCurrentState(transition.toState(), lifecycleReferences);
     }
     negotiations.save(negotiation);
 

@@ -4,8 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.RETURNS_MOCKS;
+import static org.mockito.Mockito.mock;
 
 import eu.bbmri_eric.negotiator.governance.resource.Resource;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import java.util.HashSet;
 import java.util.List;
@@ -13,6 +16,8 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 public class NegotiationTest {
+
+  private final LifecycleReferences states = mock(LifecycleReferences.class, RETURNS_MOCKS);
 
   @Test
   void createNegotiation_ConstructorAndBuilder_Ok() {
@@ -48,9 +53,16 @@ public class NegotiationTest {
   @Test
   void setCurrentState_Ok() {
     Negotiation negotiation = Negotiation.builder().currentState("SUBMITTED").build();
+    negotiation.pin(1L);
     assertEquals("SUBMITTED", negotiation.getCurrentState());
-    negotiation.setCurrentState("APPROVED");
+    negotiation.setCurrentState("APPROVED", states);
     assertEquals("APPROVED", negotiation.getCurrentState());
+  }
+
+  @Test
+  void setCurrentState_unpinned_isRefused() {
+    Negotiation negotiation = Negotiation.builder().build();
+    assertThrows(IllegalStateException.class, () -> negotiation.setCurrentState("DRAFT", states));
   }
 
   @Test
@@ -58,7 +70,7 @@ public class NegotiationTest {
     Negotiation negotiation = Negotiation.builder().build();
     assertThrows(
         IllegalArgumentException.class,
-        () -> negotiation.setStateForResource("collection:1", "SUBMITTED"));
+        () -> negotiation.setStateForResource("collection:1", "SUBMITTED", states));
   }
 
   @Test
@@ -67,7 +79,7 @@ public class NegotiationTest {
     Resource resource = new Resource();
     resource.setSourceId("fancyId");
     negotiation.addResource(resource);
-    negotiation.setStateForResource("fancyId", "SUBMITTED");
+    negotiation.setStateForResource("fancyId", "SUBMITTED", states);
     assertEquals("SUBMITTED", negotiation.getCurrentStateForResource(("fancyId")));
   }
 
@@ -85,8 +97,9 @@ public class NegotiationTest {
   @Test
   void setCurrentState_correctly_updatesHistory() {
     Negotiation negotiation = Negotiation.builder().build();
-    negotiation.setCurrentState("SUBMITTED");
-    negotiation.setCurrentState("IN_PROGRESS");
+    negotiation.pin(1L);
+    negotiation.setCurrentState("SUBMITTED", states);
+    negotiation.setCurrentState("IN_PROGRESS", states);
     assertEquals(2, negotiation.getLifecycleHistory().size());
   }
 }

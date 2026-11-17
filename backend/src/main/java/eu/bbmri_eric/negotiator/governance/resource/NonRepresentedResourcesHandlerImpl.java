@@ -1,5 +1,6 @@
 package eu.bbmri_eric.negotiator.governance.resource;
 
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.lifecycle.WellKnownNegotiationStates;
 import eu.bbmri_eric.negotiator.lifecycle.WellKnownResourceStates;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
@@ -13,9 +14,12 @@ import org.springframework.stereotype.Component;
 public class NonRepresentedResourcesHandlerImpl implements NonRepresentedResourcesHandler {
 
   private final NegotiationRepository negotiationRepository;
+  private final LifecycleReferences lifecycleReferences;
 
-  public NonRepresentedResourcesHandlerImpl(NegotiationRepository negotiationRepository) {
+  public NonRepresentedResourcesHandlerImpl(
+      NegotiationRepository negotiationRepository, LifecycleReferences lifecycleReferences) {
     this.negotiationRepository = negotiationRepository;
+    this.lifecycleReferences = lifecycleReferences;
   }
 
   @Override
@@ -30,7 +34,8 @@ public class NonRepresentedResourcesHandlerImpl implements NonRepresentedResourc
         continue;
       }
       if (WellKnownResourceStates.REPRESENTATIVE_UNREACHABLE.equals(state)) {
-        negotiation.setStateForResource(sourceId, WellKnownResourceStates.REPRESENTATIVE_CONTACTED);
+        negotiation.setStateForResource(
+            sourceId, WellKnownResourceStates.REPRESENTATIVE_CONTACTED, lifecycleReferences);
         // TODO: add call for notifying the representative
       }
     }

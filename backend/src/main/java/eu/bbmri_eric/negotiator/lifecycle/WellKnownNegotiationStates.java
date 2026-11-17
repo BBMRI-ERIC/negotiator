@@ -39,6 +39,12 @@ public final class WellKnownNegotiationStates {
    */
   public static final String IN_PROGRESS = "IN_PROGRESS";
 
+  /**
+   * A running Negotiation on hold. A Resource linked while it holds this State or {@code
+   * IN_PROGRESS} is pinned when it is linked.
+   */
+  public static final String PAUSED = "PAUSED";
+
   /** A Negotiation refused at review. Notifies the requester. */
   public static final String DECLINED = "DECLINED";
 

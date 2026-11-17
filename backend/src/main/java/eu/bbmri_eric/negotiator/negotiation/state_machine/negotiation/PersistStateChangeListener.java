@@ -1,5 +1,6 @@
 package eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation;
 
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
 import eu.bbmri_eric.negotiator.post.Post;
@@ -30,16 +31,19 @@ public class PersistStateChangeListener
   PersonRepository personRepository;
   ApplicationEventPublisher eventPublisher;
   PostRepository postRepository;
+  LifecycleReferences lifecycleReferences;
 
   public PersistStateChangeListener(
       NegotiationRepository negotiationRepository,
       PersonRepository personRepository,
       PostRepository postRepository,
-      ApplicationEventPublisher eventPublisher) {
+      ApplicationEventPublisher eventPublisher,
+      LifecycleReferences lifecycleReferences) {
     this.negotiationRepository = negotiationRepository;
     this.personRepository = personRepository;
     this.postRepository = postRepository;
     this.eventPublisher = eventPublisher;
+    this.lifecycleReferences = lifecycleReferences;
   }
 
   @Override
@@ -105,7 +109,7 @@ public class PersistStateChangeListener
 
   private void updateNegotiationStatus(State<String, String> state, Negotiation negotiation) {
     if (Objects.nonNull(negotiation)) {
-      negotiation.setCurrentState(state.getId());
+      negotiation.setCurrentState(state.getId(), lifecycleReferences);
       if (negotiation.getCurrentState().equals(NegotiationState.SUBMITTED.name())) {
         negotiation.setCreationDate(LocalDateTime.now());
       }

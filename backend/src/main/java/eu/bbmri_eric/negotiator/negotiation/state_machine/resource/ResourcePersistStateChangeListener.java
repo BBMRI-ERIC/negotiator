@@ -1,5 +1,6 @@
 package eu.bbmri_eric.negotiator.negotiation.state_machine.resource;
 
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
 import jakarta.transaction.Transactional;
@@ -25,11 +26,15 @@ public class ResourcePersistStateChangeListener
 
   private final NegotiationRepository negotiationRepository;
   private final ApplicationEventPublisher eventPublisher;
+  private final LifecycleReferences lifecycleReferences;
 
   public ResourcePersistStateChangeListener(
-      NegotiationRepository negotiationRepository, ApplicationEventPublisher eventPublisher) {
+      NegotiationRepository negotiationRepository,
+      ApplicationEventPublisher eventPublisher,
+      LifecycleReferences lifecycleReferences) {
     this.negotiationRepository = negotiationRepository;
     this.eventPublisher = eventPublisher;
+    this.lifecycleReferences = lifecycleReferences;
   }
 
   @Override
@@ -62,7 +67,7 @@ public class ResourcePersistStateChangeListener
       Negotiation negotiation,
       String resourceId) {
     String fromState = negotiation.getCurrentStateForResource(resourceId);
-    negotiation.setStateForResource(resourceId, state.getId());
+    negotiation.setStateForResource(resourceId, state.getId(), lifecycleReferences);
     String toState = negotiation.getCurrentStateForResource(resourceId);
     String resourceEvent =
         Optional.ofNullable(transition)

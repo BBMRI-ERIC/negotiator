@@ -3,6 +3,7 @@ package eu.bbmri_eric.negotiator.lifecycle.firing;
 import eu.bbmri_eric.negotiator.common.AuthenticatedUserContext;
 import eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException;
 import eu.bbmri_eric.negotiator.governance.resource.Resource;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.lifecycle.Spawn;
 import eu.bbmri_eric.negotiator.lifecycle.WellKnownResourceStates;
 import eu.bbmri_eric.negotiator.lifecycle.definition.LifecycleDefinitions;
@@ -39,6 +40,7 @@ class SpawnImpl implements Spawn {
 
   private final NegotiationRepository negotiations;
   private final LifecycleDefinitions definitions;
+  private final LifecycleReferences lifecycleReferences;
   private final OrchestrationTrigger trigger;
   private final AuthenticatedUserContext userContext;
 
@@ -57,7 +59,8 @@ class SpawnImpl implements Spawn {
       if (negotiation.getCurrentStateForResource(resourceId) != null) {
         continue;
       }
-      negotiation.setStateForResource(resourceId, startStateOf(negotiation, resource));
+      negotiation.setStateForResource(
+          resourceId, startStateOf(negotiation, resource), lifecycleReferences);
       started.add(resourceId);
       resource.getRepresentatives().stream()
           .map(Person::getId)
@@ -82,19 +85,16 @@ class SpawnImpl implements Spawn {
 
   /**
    * The Well-known State that says whether a representative was reached, or the pinned definition's
-   * initial State when it does not declare that one. A Resource with no pin is started at the
-   * Well-known State, as before pinning existed.
+   * initial State when it does not declare that one.
    */
   private String startStateOf(Negotiation negotiation, Resource resource) {
     String wellKnown =
         resource.getRepresentatives().isEmpty()
             ? WellKnownResourceStates.REPRESENTATIVE_UNREACHABLE
             : WellKnownResourceStates.REPRESENTATIVE_CONTACTED;
-    Long pin = negotiation.getLifecycleDefinitionIdForResource(resource.getSourceId());
-    if (pin == null) {
-      return wellKnown;
-    }
-    CompiledGraph graph = definitions.graphFor(pin);
+    CompiledGraph graph =
+        definitions.graphFor(
+            negotiation.getLifecycleDefinitionIdForResource(resource.getSourceId()));
     return graph.declaresState(wellKnown) ? wellKnown : graph.initialState();
   }
 
@@ -104,9 +104,6 @@ class SpawnImpl implements Spawn {
    * whether it pinned anything.
    */
   private boolean pinUnpinnedResources(Negotiation negotiation) {
-    if (negotiation.getLifecycleDefinitionId() == null) {
-      return false;
-    }
     List<String> unpinned =
         negotiation.getResources().stream()
             .map(Resource::getSourceId)

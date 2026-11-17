@@ -2,30 +2,30 @@ package eu.bbmri_eric.negotiator.negotiation;
 
 import eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException;
 import eu.bbmri_eric.negotiator.common.exceptions.ForbiddenRequestException;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences.NamedState;
 import eu.bbmri_eric.negotiator.lifecycle.WellKnownResourceStates;
 import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationTimelineEventDTO;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceLifecycleRecord;
 import jakarta.transaction.Transactional;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
-import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 
 @Service
 public class NegotiationTimelineImpl implements NegotiationTimeline {
   private final NegotiationService negotiationService;
   private final NegotiationRepository negotiationRepository;
-  private final ModelMapper modelMapper;
+  private final LifecycleReferences lifecycleReferences;
 
   public NegotiationTimelineImpl(
       NegotiationService negotiationService,
       NegotiationRepository negotiationRepository,
-      ModelMapper modelMapper) {
+      LifecycleReferences lifecycleReferences) {
     this.negotiationService = negotiationService;
     this.negotiationRepository = negotiationRepository;
-    this.modelMapper = modelMapper;
+    this.lifecycleReferences = lifecycleReferences;
   }
 
   @Override
@@ -39,30 +39,38 @@ public class NegotiationTimelineImpl implements NegotiationTimeline {
         negotiationRepository
             .findById(negotiationId)
             .orElseThrow(() -> new EntityNotFoundException(negotiationId));
-    List<NegotiationTimelineEvent> resourceRecords =
+    Stream<TimelineEntry> resourceRecords =
         negotiation.getNegotiationResourceLifecycleRecords().stream()
             .filter(Objects::nonNull)
-            .filter(NegotiationTimelineImpl::isNotWrittenBySpawn)
-            .map(NegotiationTimelineEvent.class::cast)
-            .toList();
-    List<NegotiationTimelineEvent> negotiationRecords =
-        negotiation.getLifecycleHistory().stream()
-            .filter(Objects::nonNull)
-            .map(NegotiationTimelineEvent.class::cast)
-            .toList();
-    return Stream.concat(resourceRecords.stream(), negotiationRecords.stream())
-        .map(event -> modelMapper.map(event, NegotiationTimelineEventDTO.class))
+            .map(this::entryFor)
+            .filter(TimelineEntry::isNotWrittenBySpawn);
+    Stream<TimelineEntry> negotiationRecords =
+        negotiation.getLifecycleHistory().stream().filter(Objects::nonNull).map(this::entryFor);
+    return Stream.concat(resourceRecords, negotiationRecords)
+        .map(TimelineEntry::toDto)
         .sorted(Comparator.comparing(NegotiationTimelineEventDTO::getTimestamp))
         .toList();
   }
 
-  /**
-   * The two Resource States Spawn writes are left out of the timeline: they record that a
-   * representative was looked for, not that anybody acted.
-   */
-  private static boolean isNotWrittenBySpawn(NegotiationResourceLifecycleRecord record) {
-    String state = record.getChangedTo().name();
-    return !WellKnownResourceStates.REPRESENTATIVE_CONTACTED.equals(state)
-        && !WellKnownResourceStates.REPRESENTATIVE_UNREACHABLE.equals(state);
+  /** A Record reads its State's name and label through the Lifecycle, as they are now. */
+  private TimelineEntry entryFor(NegotiationTimelineEvent record) {
+    return new TimelineEntry(record, lifecycleReferences.state(record.getStateId()));
+  }
+
+  private record TimelineEntry(NegotiationTimelineEvent record, NamedState state) {
+
+    /**
+     * The two Resource States Spawn writes are left out of the timeline: they record that a
+     * representative was looked for, not that anybody acted.
+     */
+    boolean isNotWrittenBySpawn() {
+      return !WellKnownResourceStates.REPRESENTATIVE_CONTACTED.equals(state.name())
+          && !WellKnownResourceStates.REPRESENTATIVE_UNREACHABLE.equals(state.name());
+    }
+
+    NegotiationTimelineEventDTO toDto() {
+      return new NegotiationTimelineEventDTO(
+          record.getTriggeredBy(), record.getText(state.label()), record.getTimestamp());
+    }
   }
 }

@@ -42,6 +42,27 @@ The migrations are in `resources/db` path. The subdirectory `migration` contains
 negotiator. The `dev` and `test` subdirectories contains data (i.e., repeatable migrations) used for development and 
 for tests. 
 
+## Lifecycle cutover
+
+The migration `V40.7__cut_over_to_the_v1_lifecycle_definitions.sql` moves existing data onto the lifecycle
+definitions seeded by `V40.6`. It runs as one transaction and cannot be undone.
+
+* It first checks that both seeded definitions exist and that every state named in the lifecycle history is one
+  they declare. If a check fails, the migration stops with an error that names the unknown states, and nothing
+  is changed. Fix or remove those history rows, then start the Negotiator again.
+* Every negotiation, drafts included, is pinned to the seeded negotiation definition, and the pin becomes
+  mandatory.
+* A resource of a negotiation is pinned to the seeded resource definition when it has a state and its
+  negotiation is `IN_PROGRESS`, `PAUSED`, `CONCLUDED`, `ABANDONED` or `APPROVED`. Other resources stay unpinned
+  until the negotiation is approved.
+* The lifecycle history tables (`negotiation_lifecycle_record` and `negotiation_resource_lifecycle_record`)
+  reference the state reached by `state_id` instead of storing its name in `changed_to`, which is dropped.
+  The constraints that limited state names to a fixed list are dropped too.
+
+Repeatable data migrations, such as those in `/app/data`, that insert negotiations must set
+`lifecycle_definition_id`, and those that insert lifecycle history must set `state_id`. The test and dev data in
+`resources/db` show how to look both up by the definition's `family_key` and the state's name.
+
 ## Creation of a new migration
 
 Whenever a change to the database (i.e., to the JPA entities) is needed, a new migration must be added. 

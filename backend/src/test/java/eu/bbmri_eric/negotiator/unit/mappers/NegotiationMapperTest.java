@@ -4,11 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 
 import eu.bbmri_eric.negotiator.discovery.DiscoveryService;
 import eu.bbmri_eric.negotiator.governance.organization.Organization;
 import eu.bbmri_eric.negotiator.governance.resource.Resource;
 import eu.bbmri_eric.negotiator.integration.api.v3.TestUtils;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationCreateDTO;
 import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationDTO;
@@ -49,7 +51,7 @@ public class NegotiationMapperTest {
             .currentState("SUBMITTED")
             .build();
     negotiation.setCreationDate(LocalDateTime.of(2023, Month.SEPTEMBER, 19, 00, 00));
-    negotiation.setStateForResource("collection:1", "SUBMITTED");
+    negotiation.setStateForResource("collection:1", "SUBMITTED", mock(LifecycleReferences.class));
     return negotiation;
   }
 
@@ -93,7 +95,7 @@ public class NegotiationMapperTest {
   @Test
   void map_statePerResource_Ok() {
     Negotiation negotiation = buildNegotiation();
-    negotiation.setStateForResource("collection:1", "SUBMITTED");
+    negotiation.setStateForResource("collection:1", "SUBMITTED", mock(LifecycleReferences.class));
   }
 
   @Test
@@ -129,16 +131,14 @@ public class NegotiationMapperTest {
     NegotiationCreateDTO negotiationCreateDTO = TestUtils.createNegotiation("requestID", false);
 
     Negotiation negotiation = this.mapper.map(negotiationCreateDTO, Negotiation.class);
-    assertEquals("SUBMITTED", negotiation.getCurrentState());
     assertTrue(negotiation.isPublicPostsEnabled());
   }
 
   @Test
-  void map_stateFromNegotiationDTO_Draft_Ok() throws IOException {
+  void map_fromNegotiationDTO_Draft_Ok() throws IOException {
     NegotiationCreateDTO negotiationCreateDTO = TestUtils.createNegotiation("requestID", true);
 
     Negotiation negotiation = this.mapper.map(negotiationCreateDTO, Negotiation.class);
-    assertEquals("DRAFT", negotiation.getCurrentState());
     assertFalse(negotiation.isPublicPostsEnabled());
   }
 }

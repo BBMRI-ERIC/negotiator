@@ -96,8 +96,7 @@ class ResourceNotificationServiceTest {
   }
 
   private void negotiationIn(String state) {
-    Negotiation negotiation = new Negotiation();
-    negotiation.setCurrentState(state);
+    Negotiation negotiation = Negotiation.builder().currentState(state).build();
     when(negotiationRepository.findById(NEGOTIATION_ID)).thenReturn(Optional.of(negotiation));
   }
 }

@@ -10,10 +10,13 @@ import eu.bbmri_eric.negotiator.governance.organization.OrganizationRepository;
 import eu.bbmri_eric.negotiator.governance.resource.Resource;
 import eu.bbmri_eric.negotiator.governance.resource.ResourceRepository;
 import eu.bbmri_eric.negotiator.governance.resource.ResourceViewDTO;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
 import eu.bbmri_eric.negotiator.negotiation.request.RequestRepository;
 import eu.bbmri_eric.negotiator.util.RepositoryTest;
+import eu.bbmri_eric.negotiator.util.SeededLifecycle;
+import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 public class ResourceRepositoryTest {
 
   @Autowired RequestRepository requestRepository;
+  @Autowired EntityManager entityManager;
   @Autowired NegotiationRepository negotiationRepository;
 
   @Autowired ResourceRepository resourceRepository;
@@ -179,6 +183,7 @@ public class ResourceRepositoryTest {
 
     Negotiation negotiation =
         Negotiation.builder()
+            .lifecycleDefinitionId(SeededLifecycle.negotiationVersion(entityManager))
             .resources(Set.of(res1, res2))
             .currentState("SUBMITTED")
             .humanReadable("#1 MaterialType: DNA")
@@ -186,8 +191,9 @@ public class ResourceRepositoryTest {
             .publicPostsEnabled(false)
             .payload(payload)
             .build();
-    negotiation.setStateForResource(res1.getSourceId(), "SUBMITTED");
-    negotiation.setStateForResource(res2.getSourceId(), "REPRESENTATIVE_CONTACTED");
+    negotiation.setStateForResource(res1.getSourceId(), "SUBMITTED", lifecycleReferences());
+    negotiation.setStateForResource(
+        res2.getSourceId(), "REPRESENTATIVE_CONTACTED", lifecycleReferences());
     negotiation = negotiationRepository.save(negotiation);
 
     List<ResourceViewDTO> resources = resourceRepository.findByNegotiation(negotiation.getId());
@@ -205,5 +211,9 @@ public class ResourceRepositoryTest {
     assertEquals(res2.getContactEmail(), resources.get(1).getContactEmail());
     assertEquals(res2.getUri(), resources.get(1).getUri());
     assertEquals("REPRESENTATIVE_CONTACTED", resources.get(1).getCurrentState());
+  }
+
+  private LifecycleReferences lifecycleReferences() {
+    return SeededLifecycle.lifecycleReferences(entityManager);
   }
 }

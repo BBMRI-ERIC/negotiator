@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import eu.bbmri_eric.negotiator.governance.resource.NonRepresentedResourcesHandler;
 import eu.bbmri_eric.negotiator.governance.resource.Resource;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
 import eu.bbmri_eric.negotiator.notification.NotificationService;
@@ -19,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 @IntegrationTest(loadTestData = true)
 public class ResourcesHandlerTest {
   @Autowired NegotiationRepository negotiationRepository;
+  @Autowired LifecycleReferences lifecycleReferences;
   @Autowired PersonRepository personRepository;
   @Autowired NonRepresentedResourcesHandler handler;
   @Autowired PersonService personService;
@@ -33,7 +35,8 @@ public class ResourcesHandlerTest {
     assertEquals("negotiation-1", negotiation.getId());
     assertEquals("IN_PROGRESS", negotiation.getCurrentState());
     Resource resource = negotiation.getResources().iterator().next();
-    negotiation.setStateForResource(resource.getSourceId(), "REPRESENTATIVE_UNREACHABLE");
+    negotiation.setStateForResource(
+        resource.getSourceId(), "REPRESENTATIVE_UNREACHABLE", lifecycleReferences);
     handler.updateResourceInOngoingNegotiations(resource.getId(), resource.getSourceId());
     assertEquals(
         "REPRESENTATIVE_CONTACTED", negotiation.getCurrentStateForResource(resource.getSourceId()));
@@ -44,7 +47,8 @@ public class ResourcesHandlerTest {
   void updateState_resourceNotUnreachable_noChange() {
     Negotiation negotiation = negotiationRepository.findAll().iterator().next();
     Resource resource = negotiation.getResources().iterator().next();
-    negotiation.setStateForResource(resource.getSourceId(), "REPRESENTATIVE_CONTACTED");
+    negotiation.setStateForResource(
+        resource.getSourceId(), "REPRESENTATIVE_CONTACTED", lifecycleReferences);
 
     handler.updateResourceInOngoingNegotiations(resource.getId(), resource.getSourceId());
 
@@ -57,8 +61,9 @@ public class ResourcesHandlerTest {
   void updateState_abandonedNegotiation_noChange() {
     Negotiation negotiation = negotiationRepository.findAll().iterator().next();
     Resource resource = negotiation.getResources().iterator().next();
-    negotiation.setStateForResource(resource.getSourceId(), "REPRESENTATIVE_UNREACHABLE");
-    negotiation.setCurrentState("ABANDONED");
+    negotiation.setStateForResource(
+        resource.getSourceId(), "REPRESENTATIVE_UNREACHABLE", lifecycleReferences);
+    negotiation.setCurrentState("ABANDONED", lifecycleReferences);
     assertEquals("ABANDONED", negotiation.getCurrentState());
     handler.updateResourceInOngoingNegotiations(resource.getId(), resource.getSourceId());
     assertEquals(

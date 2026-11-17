@@ -46,9 +46,9 @@ import org.junit.jupiter.api.Test;
  * Lifecycle calls its States and Events. At cutover the enum imports stop compiling, and that is
  * the time to decide what this guard reads instead.
  *
- * <p>Two later changes depend on this list. The seed must contain all fourteen names, or a KPI
- * query returns zero. Turning the Lifecycle Record's {@code changed_to} column into a foreign key
- * breaks the six literals that filter on it, and one of those queries exists in two repositories.
+ * <p>The seed must contain all fourteen names, or a KPI query returns zero. Six of them filter the
+ * Lifecycle Records, which reference their State by id, so those queries join the State and compare
+ * its name. One of those queries exists in two repositories.
  *
  * <p>This guard changes no query. It only records them.
  *
@@ -155,11 +155,12 @@ class RawStateNamesInSqlGuardTest {
    * All fourteen names, each with the query that holds it and what breaks it. All fourteen are SQL
    * string constants, so this list is the only place they are written down.
    *
-   * <p>Two hazards recur in the reasons. <em>Audit column</em> marks a filter on {@code
-   * negotiation_resource_lifecycle_record.changed_to}, which becomes a foreign key at cutover.
-   * Six literals in three queries filter on it, and one of those queries exists in two
-   * repositories. <em>No production caller</em> marks a query that only repository tests reach. A
-   * bad seed still breaks it, but no user notices.
+   * <p>Two hazards recur in the reasons. <em>Audit column</em> marks a filter on the name of the
+   * State a {@code negotiation_resource_lifecycle_record} references through {@code state_id}. It
+   * matches that name in whichever Definition Version the Record was written in. Six literals in
+   * three queries filter on it, and one of those queries exists in two repositories. <em>No
+   * production caller</em> marks a query that only repository tests reach. A bad seed still breaks
+   * it, but no user notices.
    */
   private static final List<PinnedName> PINNED_NAMES =
       List.of(
@@ -192,71 +193,71 @@ class RawStateNamesInSqlGuardTest {
               "getIgnoredForNetwork, native, the second half of that filter."),
           new PinnedName(
               NETWORK_STATS_REPOSITORY,
-              75,
+              76,
               "CHECKING_AVAILABILITY",
               Spelling.QUOTED,
               "getMedianResponseForNetwork, native, audit column. A duplicate of the query at "
                   + NEGOTIATION_REPOSITORY
-                  + ":35, which is the copy the statistics service actually calls. No production"
+                  + ":36, which is the copy the statistics service actually calls. No production"
                   + " caller."),
           new PinnedName(
               NETWORK_STATS_REPOSITORY,
-              75,
+              76,
               "RESOURCE_UNAVAILABLE",
               Spelling.QUOTED,
               "getMedianResponseForNetwork, native, audit column, second half of the same"
                   + " duplicated filter. No production caller."),
           new PinnedName(
               NETWORK_STATS_REPOSITORY,
-              97,
+              98,
               "RESOURCE_MADE_AVAILABLE",
               Spelling.QUOTED,
               "getNumberOfSuccessfulNegotiationsForNetwork, JPQL, filters rl.currentState for the"
                   + " successful-negotiations KPI. No production caller."),
           new PinnedName(
               NETWORK_STATS_REPOSITORY,
-              119,
+              120,
               "RESOURCE_MADE_AVAILABLE",
               Spelling.QUOTED,
-              "getSuccessfulForNetwork, JPQL, the same currentState comparison as line 97,"
+              "getSuccessfulForNetwork, JPQL, the same currentState comparison as line 98,"
                   + " returning the ids behind numberOfSuccessfulNegotiations."),
           new PinnedName(
               NETWORK_STATS_REPOSITORY,
-              163,
+              164,
               "DRAFT",
               Spelling.QUOTED,
               "countStatusDistribution, JPQL, excludes drafts from the status distribution. The"
                   + " DRAFT visibility rule, in SQL rather than in a Specification."),
           new PinnedName(
               NETWORK_STATS_REPOSITORY,
-              216,
+              218,
               "REPRESENTATIVE_CONTACTED",
               Spelling.QUOTED,
               "getNumberOfActiveRepresentatives, native, audit column, excluding the states Spawn"
                   + " writes so that being spawned is not counted as being active."),
           new PinnedName(
               NETWORK_STATS_REPOSITORY,
-              216,
+              218,
               "REPRESENTATIVE_UNREACHABLE",
               Spelling.QUOTED,
               "getNumberOfActiveRepresentatives, native, audit column, second half of that"
                   + " exclusion."),
           new PinnedName(
               NEGOTIATION_REPOSITORY,
-              35,
+              36,
               "CHECKING_AVAILABILITY",
               Spelling.QUOTED,
               "getMedianResponseForNetwork, native, audit column, marking the first representative"
                   + " response. This is the copy NetworkStatisticsServiceImpl calls."),
           new PinnedName(
               NEGOTIATION_REPOSITORY,
-              35,
+              36,
               "RESOURCE_UNAVAILABLE",
               Spelling.QUOTED,
               "getMedianResponseForNetwork, native, audit column, second half of that filter."),
           new PinnedName(
               NEGOTIATION_REPOSITORY,
-              75,
+              76,
               "DRAFT",
               Spelling.QUOTED,
               "countAllNotDraftForNetwork, JPQL, excluding drafts from the network's total. The"
@@ -323,8 +324,8 @@ class RawStateNamesInSqlGuardTest {
           %s has no reason recorded.
 
           A coordinate alone says where to look and nothing about what is there. Say which query
-          holds the name, what it filters, and what breaks it, such as the audit column that is
-          converted to a foreign key at cutover, or a KPI no production path reaches."""
+          holds the name, what it filters, and what breaks it, such as a filter on the State a
+          Lifecycle Record references, or a KPI no production path reaches."""
               .formatted(pinned.coordinates()));
     }
   }
@@ -574,8 +575,8 @@ class RawStateNamesInSqlGuardTest {
         added.stream().map(Coordinates::toString).toList(),
         """
         A query has started naming a State. Pin it: say which query it belongs to, whether it
-        filters the audit column that becomes a foreign key at cutover, and whether any
-        production path reaches it. The seed will have to contain this name too.""");
+        filters the State a Lifecycle Record references, and whether any production path
+        reaches it. The seed will have to contain this name too.""");
     section(
         message,
         "Pinned but no longer there",

@@ -5,7 +5,7 @@ import eu.bbmri_eric.negotiator.common.AuditEntity;
 import eu.bbmri_eric.negotiator.discovery.DiscoveryService;
 import eu.bbmri_eric.negotiator.governance.organization.Organization;
 import eu.bbmri_eric.negotiator.governance.resource.Resource;
-import eu.bbmri_eric.negotiator.lifecycle.WellKnownNegotiationStates;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.lifecycle.WellKnownResourceStates;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationLifecycleRecord;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceLifecycleRecord;
@@ -111,7 +111,8 @@ public class Negotiation extends AuditEntity {
   /**
    * The Definition Version Pin of this Negotiation's Lifecycle. Set once, when the Lifecycle
    * starts, so publishing a newer Definition Version never moves a Negotiation off the graph it
-   * started on. Nullable, because rows created before pinning existed carry no pin.
+   * started on. Every stored Negotiation carries one. It is null only on a Negotiation being
+   * created, until it is pinned.
    *
    * <p>A plain id rather than an association, so that read paths that load this entity cannot
    * traverse into the Lifecycle Definition graph.
@@ -184,9 +185,25 @@ public class Negotiation extends AuditEntity {
     this.lifecycleDefinitionId = definitionVersionId;
   }
 
-  public void setCurrentState(String stateName) {
+  /**
+   * Moves this Negotiation's Lifecycle to the State with this name and appends its Lifecycle
+   * Record, which references that State in the pinned Definition Version.
+   *
+   * @param stateName the name of the State reached
+   * @param lifecycle finds the State the Record references
+   * @throws IllegalStateException if this Negotiation carries no Definition Version Pin, because
+   *     the Record would have no version to find its State in, or if the pinned version declares no
+   *     State of that name
+   */
+  public void setCurrentState(String stateName, LifecycleReferences lifecycle) {
+    if (lifecycleDefinitionId == null) {
+      throw new IllegalStateException(
+          "Negotiation %s carries no Definition Version Pin to find the State %s in"
+              .formatted(id, stateName));
+    }
+    long reached = lifecycle.stateId(lifecycleDefinitionId, stateName);
     this.currentState = stateName;
-    this.lifecycleHistory.add(NegotiationLifecycleRecord.forStateNamed(currentState));
+    this.lifecycleHistory.add(NegotiationLifecycleRecord.reaching(reached));
   }
 
   /**
@@ -246,15 +263,43 @@ public class Negotiation extends AuditEntity {
   }
 
   /**
-   * Sets the current state for a liked Resource, naming the State as a string.
+   * Sets the current state for a liked Resource, naming the State as a string, and appends its
+   * Lifecycle Record, except on arriving at {@code SUBMITTED}.
+   *
+   * <p>The Record references the State in the Resource's pinned Definition Version. A Resource with
+   * no pin, an Unstarted Lifecycle that an Override writes a State onto, gets a Record referencing
+   * the State in the active version instead. That names the State for history only: the Resource
+   * stays unpinned.
    *
    * @param resourceId the source/external ID of the Resource. Not the internal ID!
    * @param state the name of the State to be set.
+   * @param lifecycle finds the State the Record references
+   * @throws IllegalStateException if the version looked in declares no State of that name
    */
-  public void setStateForResource(String resourceId, String state) {
+  public void setStateForResource(String resourceId, String state, LifecycleReferences lifecycle) {
     NegotiationResourceLink link = linkFor(resourceId);
+    if (!state.equals(WellKnownResourceStates.SUBMITTED)) {
+      appendResourceRecord(link, state, lifecycle);
+    }
     link.setCurrentState(state);
-    buildResourceStateChangeRecord(link.getResource(), state);
+  }
+
+  /**
+   * Appends the Record of a linked Resource reaching a State, before the link moves, so that a
+   * State the version lacks leaves the link where it was.
+   */
+  private void appendResourceRecord(
+      NegotiationResourceLink link, String state, LifecycleReferences lifecycle) {
+    Long pin = link.getLifecycleDefinitionId();
+    long reached =
+        pin != null
+            ? lifecycle.stateId(pin, state)
+            : lifecycle.stateIdInActiveResourceVersion(state);
+    NegotiationResourceLifecycleRecord record =
+        NegotiationResourceLifecycleRecord.reaching(link.getResource(), reached);
+    record.setCreationDate(LocalDateTime.now());
+    record.setModifiedDate(LocalDateTime.now());
+    this.negotiationResourceLifecycleRecords.add(record);
   }
 
   public Set<Resource> getResources() {
@@ -322,22 +367,6 @@ public class Negotiation extends AuditEntity {
    */
   public boolean removeResource(Resource resource) {
     return this.resourcesLink.removeIf(link -> link.getResource().getId().equals(resource.getId()));
-  }
-
-  private void buildResourceStateChangeRecord(Resource resource, String state) {
-    if (!state.equals(WellKnownResourceStates.SUBMITTED)) {
-      NegotiationResourceLifecycleRecord record =
-          NegotiationResourceLifecycleRecord.forStateNamed(resource, state);
-      record.setCreationDate(LocalDateTime.now());
-      record.setModifiedDate(LocalDateTime.now());
-      this.negotiationResourceLifecycleRecords.add(record);
-    }
-  }
-
-  private static Set<NegotiationLifecycleRecord> creteInitialHistory() {
-    Set<NegotiationLifecycleRecord> history = new HashSet<>();
-    history.add(NegotiationLifecycleRecord.forStateNamed(WellKnownNegotiationStates.SUBMITTED));
-    return history;
   }
 
   public static CustomNegotiationBuilder builder() {

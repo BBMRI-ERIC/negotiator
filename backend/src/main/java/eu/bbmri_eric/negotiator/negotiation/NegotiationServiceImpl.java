@@ -216,7 +216,8 @@ public class NegotiationServiceImpl implements NegotiationService {
 
   /**
    * The new Negotiation, pinned to the Definition Version its Lifecycle runs under, whether it
-   * starts as a draft or submitted.
+   * starts as a draft or submitted. The State is set after the pin, because its Lifecycle Record
+   * references the State in the pinned version.
    */
   private Negotiation buildNegotiation(NegotiationCreateDTO negotiationBody, Request request) {
     Negotiation negotiation = modelMapper.map(negotiationBody, Negotiation.class);
@@ -224,7 +225,13 @@ public class NegotiationServiceImpl implements NegotiationService {
     negotiation.setHumanReadable(request.getHumanReadable());
     negotiation.setDiscoveryService(request.getDiscoveryService());
     negotiation.pin(lifecycleReferences.pinForNewNegotiation());
+    negotiation.setCurrentState(initialStateFor(negotiationBody.isDraft()), lifecycleReferences);
     return negotiation;
+  }
+
+  /** The State a Negotiation is created in. */
+  private static String initialStateFor(boolean isDraft) {
+    return isDraft ? WellKnownNegotiationStates.DRAFT : WellKnownNegotiationStates.SUBMITTED;
   }
 
   /**

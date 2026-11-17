@@ -1,36 +1,47 @@
 package eu.bbmri_eric.negotiator.lifecycle;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 
 import eu.bbmri_eric.negotiator.governance.resource.ResourceService;
 import eu.bbmri_eric.negotiator.negotiation.dto.UpdateResourcesDTO;
+import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationStateChangeEvent;
 import eu.bbmri_eric.negotiator.util.IntegrationTest;
 import eu.bbmri_eric.negotiator.util.WithMockNegotiatorUser;
-import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 
 /**
- * An admin links a Resource to a Negotiation that is already IN_PROGRESS. The handler that hears
- * about it runs asynchronously after the commit, so every effect is read under a bounded wait.
+ * An admin links a Resource to a Negotiation that is already running, IN_PROGRESS or PAUSED. The
+ * new link is pinned when it is linked, in the request's own transaction, before any State is
+ * written onto it.
  *
- * <p>The subject is the seeded {@code negotiation-1}: IN_PROGRESS, with one Resource (row 4,
- * represented by 103 and 109). The admin links row 6, represented by 109. A request that names no
- * State puts the new link in {@code SUBMITTED}, so the handler finds it with a State already.
+ * <p>Spawn is replaced by a stub that starts nothing, so every pin and every conclusion read here
+ * comes from the linking request itself, not from the background Spawn that follows it.
+ *
+ * <p>The subject is the seeded {@code negotiation-1}: IN_PROGRESS, pinned to the seeded {@code
+ * default-negotiation} v1, with one Resource (row 4, represented by 103 and 109) pinned to the
+ * seeded {@code default-resource} v1. The admin links row 6, represented by 109. A request that
+ * names no State puts the new link in {@code SUBMITTED}.
  *
  * <p>{@code @DirtiesContext} runs after every method because these tests write definition rows that
- * resolution reads, and move seeded Negotiations.
+ * resolution reads, move seeded Negotiations and replace Spawn.
  *
- * <p>Each test first deactivates the versions the migrations seed, so the Global Default it writes
- * is the one Spawn resolves.
+ * <p>The tests that write a Resource flow of their own first deactivate the versions the migrations
+ * seed, so that flow is the one resolution returns.
  */
 @IntegrationTest(loadTestData = true)
+@RecordApplicationEvents
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class ResourceLinkedWhileRunningIntegrationTest {
 
@@ -44,16 +55,20 @@ class ResourceLinkedWhileRunningIntegrationTest {
   private static final String SUBMITTED = "SUBMITTED";
   private static final String CONTACTED = "REPRESENTATIVE_CONTACTED";
   private static final String CHECKING = "CHECKING_AVAILABILITY";
+  private static final String UNAVAILABLE = "RESOURCE_UNAVAILABLE";
 
   @Autowired ResourceService resourceService;
   @Autowired JdbcTemplate jdbc;
+  @Autowired ApplicationEvents events;
+  @MockBean Spawn spawn;
 
   private DefinitionRows rows;
 
   @BeforeEach
   void setUp() {
     rows = new DefinitionRows(jdbc);
-    rows.retireTheSeed();
+    when(spawn.startResourceLifecycles(anyString()))
+        .thenReturn(new Spawn.Started(Set.of(), Set.of()));
   }
 
   /**
@@ -62,8 +77,9 @@ class ResourceLinkedWhileRunningIntegrationTest {
    */
   @Test
   @WithMockNegotiatorUser(id = ADMIN, authorities = "ROLE_ADMIN")
-  @DisplayName("a Resource linked to a running, pinned Negotiation is pinned to the active version")
-  void link_toAPinnedRunningNegotiation_pinsTheNewResource() {
+  @DisplayName("a Resource linked to a running Negotiation is pinned to the active version at once")
+  void link_toARunningNegotiation_pinsTheNewResourceAtOnce() {
+    rows.retireTheSeed();
     pinTheNegotiation();
     long retired = writeTheResourceFlow(1, false);
     long active = writeTheResourceFlow(2, true);
@@ -72,32 +88,48 @@ class ResourceLinkedWhileRunningIntegrationTest {
 
     link(ADDED_ROW_ID);
 
-    await()
-        .atMost(Duration.ofSeconds(10))
-        .untilAsserted(() -> assertThat(pinOf(ADDED_ROW_ID)).isEqualTo(active));
+    assertThat(pinOf(ADDED_ROW_ID)).isEqualTo(active);
     assertThat(stateOf(ADDED_ROW_ID)).isEqualTo(SUBMITTED);
     assertThat(pinOf(LINKED_ROW_ID)).isEqualTo(retired);
     assertThat(stateOf(LINKED_ROW_ID)).isEqualTo(CHECKING);
   }
 
-  /**
-   * A Negotiation with no pin of its own predates pinning, so its Resources are started as they
-   * were before pins existed: with a State and no pin.
-   */
+  /** A paused Negotiation is running too, so its new link pins when linked, not at UNPAUSE. */
   @Test
   @WithMockNegotiatorUser(id = ADMIN, authorities = "ROLE_ADMIN")
-  @DisplayName("a Resource linked to a running, unpinned Negotiation is started without a pin")
-  void link_toAnUnpinnedRunningNegotiation_startsWithoutAPin() {
-    writeTheResourceFlow(1, true);
-    putTheResourceIn(LINKED_ROW_ID, null);
+  @DisplayName("a Resource linked to a paused Negotiation is pinned to the active version at once")
+  void link_toAPausedNegotiation_pinsTheNewResourceAtOnce() {
+    rows.retireTheSeed();
+    pinTheNegotiation();
+    long active = writeTheResourceFlow(1, true);
+    jdbc.update("update negotiation set current_state = 'PAUSED' where id = ?", NEGOTIATION);
 
     link(ADDED_ROW_ID);
 
-    await()
-        .atMost(Duration.ofSeconds(10))
-        .untilAsserted(() -> assertThat(stateOf(LINKED_ROW_ID)).isEqualTo(CONTACTED));
-    assertThat(pinOf(LINKED_ROW_ID)).isNull();
-    assertThat(pinOf(ADDED_ROW_ID)).isNull();
+    assertThat(pinOf(ADDED_ROW_ID)).isEqualTo(active);
+    assertThat(stateOf(ADDED_ROW_ID)).isEqualTo(SUBMITTED);
+  }
+
+  /**
+   * Every Resource of the Negotiation is already terminal. The Override in the linking request
+   * writes onto a pinned link, so Feedback after the commit sees every Resource finished.
+   */
+  @Test
+  @WithMockNegotiatorUser(id = ADMIN, authorities = "ROLE_ADMIN")
+  @DisplayName("a terminal Resource added to a finished running Negotiation concludes it at once")
+  void addingAnUnavailableResource_whenEveryResourceIsTerminal_concludesWithoutSpawn() {
+    putTheResourceIn(LINKED_ROW_ID, UNAVAILABLE);
+
+    resourceService.updateResourcesInANegotiation(
+        NEGOTIATION, new UpdateResourcesDTO(List.of(ADDED_ROW_ID), UNAVAILABLE));
+
+    assertThat(stateOfTheNegotiation()).isEqualTo("CONCLUDED");
+    assertThat(
+            events.stream(NegotiationStateChangeEvent.class)
+                .filter(change -> change.getNegotiationId().equals(NEGOTIATION))
+                .map(NegotiationStateChangeEvent::getEvent)
+                .toList())
+        .containsExactly("AUTO_CONCLUDE");
   }
 
   // ---------------------------------------------------------------- Fixtures
@@ -105,6 +137,11 @@ class ResourceLinkedWhileRunningIntegrationTest {
   private void link(long resourceRowId) {
     resourceService.updateResourcesInANegotiation(
         NEGOTIATION, new UpdateResourcesDTO(List.of(resourceRowId)));
+  }
+
+  private String stateOfTheNegotiation() {
+    return jdbc.queryForObject(
+        "select current_state from negotiation where id = ?", String.class, NEGOTIATION);
   }
 
   private String stateOf(long resourceRowId) {

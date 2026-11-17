@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationState;
@@ -21,6 +22,7 @@ import eu.bbmri_eric.negotiator.user.PersonRepository;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -41,6 +43,9 @@ class PersistStateChangeListenerTest {
   @Mock private PostRepository postRepository;
   @Mock private ApplicationEventPublisher eventPublisher;
 
+  @Mock(answer = Answers.RETURNS_MOCKS)
+  private LifecycleReferences lifecycleReferences;
+
   @InjectMocks private PersistStateChangeListener listener;
 
   @Mock private State<String, String> state;
@@ -57,7 +62,8 @@ class PersistStateChangeListenerTest {
   void onPersist_whenAllPostFieldsPresent_createsPost() {
     stubWhenNegotiationStateUpdated();
 
-    Negotiation negotiation = Negotiation.builder().id(NEGOTIATION_ID).build();
+    Negotiation negotiation =
+        Negotiation.builder().id(NEGOTIATION_ID).lifecycleDefinitionId(1L).build();
     Person sender = new Person();
 
     when(negotiationRepository.findDetailedById(NEGOTIATION_ID))
@@ -87,7 +93,7 @@ class PersistStateChangeListenerTest {
   void onPersist_whenPostBodyIsNull_doesNotCreatePost() {
     stubWhenNegotiationStateUpdated();
 
-    Negotiation negotiation = Negotiation.builder().build();
+    Negotiation negotiation = Negotiation.builder().lifecycleDefinitionId(1L).build();
     when(negotiationRepository.findDetailedById(NEGOTIATION_ID))
         .thenReturn(Optional.of(negotiation));
 
@@ -107,7 +113,7 @@ class PersistStateChangeListenerTest {
   void onPersist_whenPostBodyIsEmpty_doesNotCreatePost() {
     stubWhenNegotiationStateUpdated();
 
-    Negotiation negotiation = Negotiation.builder().build();
+    Negotiation negotiation = Negotiation.builder().lifecycleDefinitionId(1L).build();
     when(negotiationRepository.findDetailedById(NEGOTIATION_ID))
         .thenReturn(Optional.of(negotiation));
 
@@ -128,7 +134,7 @@ class PersistStateChangeListenerTest {
   void onPersist_whenPostSenderIdIsNull_doesNotCreatePost() {
     stubWhenNegotiationStateUpdated();
 
-    Negotiation negotiation = Negotiation.builder().build();
+    Negotiation negotiation = Negotiation.builder().lifecycleDefinitionId(1L).build();
     when(negotiationRepository.findDetailedById(NEGOTIATION_ID))
         .thenReturn(Optional.of(negotiation));
 

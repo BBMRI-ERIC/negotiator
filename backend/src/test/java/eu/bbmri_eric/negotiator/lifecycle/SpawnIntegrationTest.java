@@ -30,9 +30,6 @@ import org.springframework.test.context.event.RecordApplicationEvents;
  * hold no State and no pin. {@code biobank:1:collection:2} (row 5) is represented by 109 and {@code
  * biobank:3:collection:1} (row 7) by 105. Admin is 101.
  *
- * <p>The State names must exist in the legacy enums, because both Lifecycle Records still resolve
- * their State with {@code valueOf}.
- *
  * <p>{@code @DirtiesContext} runs after every method because these tests fire Events and write
  * definition rows that resolution reads.
  *
@@ -301,8 +298,9 @@ class SpawnIntegrationTest {
 
   private List<String> lifecycleRecordStatesOf(long resourceRowId) {
     return jdbc.queryForList(
-        "select changed_to from negotiation_resource_lifecycle_record"
-            + " where negotiation_id = ? and resource_id = ? order by id",
+        "select s.name from negotiation_resource_lifecycle_record r"
+            + " join state s on s.id = r.state_id"
+            + " where r.negotiation_id = ? and r.resource_id = ? order by r.id",
         String.class,
         NEGOTIATION,
         resourceRowId);

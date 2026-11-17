@@ -71,8 +71,9 @@ public class NetworkStatsRepositoryImpl implements NetworkStatsRepository {
            AS median_days
             FROM Negotiation n
             LEFT JOIN public.negotiation_resource_lifecycle_record nrlr on n.id = nrlr.negotiation_id
+            LEFT JOIN public.state s on s.id = nrlr.state_id
             left join public.network_resources_link nrl on nrlr.resource_id = nrl.resource_id
-            where nrl.network_id = :networkId and (nrlr.changed_to = 'CHECKING_AVAILABILITY' or nrlr.changed_to = 'RESOURCE_UNAVAILABLE')
+            where nrl.network_id = :networkId and (s.name = 'CHECKING_AVAILABILITY' or s.name = 'RESOURCE_UNAVAILABLE')
                     and Date(n.creation_date) > :since and Date(n.creation_date) <= :until
         """)
                 .setParameter("networkId", networkId)
@@ -209,11 +210,12 @@ public class NetworkStatsRepositoryImpl implements NetworkStatsRepository {
             SELECT nrlr.created_by
             FROM Negotiation n
             LEFT JOIN public.negotiation_resource_lifecycle_record nrlr ON n.id = nrlr.negotiation_id
+            LEFT JOIN public.state s ON s.id = nrlr.state_id
             LEFT JOIN public.network_resources_link netrl ON nrlr.resource_id = netrl.resource_id
             WHERE DATE(nrlr.creation_date) > :since
               AND DATE(nrlr.creation_date) <= :until
               AND netrl.network_id = :networkId
-                AND nrlr.changed_to != 'REPRESENTATIVE_CONTACTED' and nrlr.changed_to != 'REPRESENTATIVE_UNREACHABLE'
+                AND s.name != 'REPRESENTATIVE_CONTACTED' and s.name != 'REPRESENTATIVE_UNREACHABLE'
             UNION
             SELECT p.created_by
             FROM post p

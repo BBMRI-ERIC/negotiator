@@ -19,6 +19,8 @@ import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
 import eu.bbmri_eric.negotiator.user.Person;
 import eu.bbmri_eric.negotiator.user.PersonRepository;
 import eu.bbmri_eric.negotiator.util.RepositoryTest;
+import eu.bbmri_eric.negotiator.util.SeededLifecycle;
+import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import java.util.HashSet;
 import java.util.List;
@@ -42,6 +44,7 @@ public class AttachmentRepositoriesTest {
   @Autowired OrganizationRepository organizationRepository;
   @Autowired NegotiationRepository negotiationRepository;
   @Autowired AttachmentRepository attachmentRepository;
+  @Autowired EntityManager entityManager;
 
   private DiscoveryService discoveryService;
   private Person person;
@@ -88,6 +91,7 @@ public class AttachmentRepositoriesTest {
   private Negotiation createNegotiation(String negotiationId, Resource resource) {
     Negotiation negotiation =
         Negotiation.builder()
+            .lifecycleDefinitionId(SeededLifecycle.negotiationVersion(entityManager))
             .resources(Set.of(resource))
             .humanReadable("#1 Material Type: DNA")
             .payload("{\"project\":{\"title\":\"title\"}}")

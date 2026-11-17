@@ -55,7 +55,8 @@ class WellKnownNamesTest {
    * Definition Family, so these names do not vary between definitions.
    */
   private static final Set<String> EXPECTED_NEGOTIATION_STATES =
-      new LinkedHashSet<>(List.of("DRAFT", "SUBMITTED", "IN_PROGRESS", "DECLINED", "ABANDONED"));
+      new LinkedHashSet<>(
+          List.of("DRAFT", "SUBMITTED", "IN_PROGRESS", "PAUSED", "DECLINED", "ABANDONED"));
 
   /**
    * The three Resource States Spawn writes. Unlike the Negotiation set, these assume a family's

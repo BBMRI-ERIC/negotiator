@@ -13,6 +13,8 @@ import eu.bbmri_eric.negotiator.negotiation.request.RequestRepository;
 import eu.bbmri_eric.negotiator.user.Person;
 import eu.bbmri_eric.negotiator.user.PersonRepository;
 import eu.bbmri_eric.negotiator.util.RepositoryTest;
+import eu.bbmri_eric.negotiator.util.SeededLifecycle;
+import jakarta.persistence.EntityManager;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -30,6 +32,7 @@ public class NotificationRepositoryTest {
   @Autowired OrganizationRepository organizationRepository;
   @Autowired NegotiationRepository negotiationRepository;
   @Autowired NotificationRepository notificationRepository;
+  @Autowired EntityManager entityManager;
 
   String payload =
       """
@@ -94,6 +97,7 @@ public class NotificationRepositoryTest {
     requests.add(request);
     Negotiation negotiation =
         Negotiation.builder()
+            .lifecycleDefinitionId(SeededLifecycle.negotiationVersion(entityManager))
             .resources(resources)
             .currentState("SUBMITTED")
             .humanReadable("#1 Material Type: DNA")

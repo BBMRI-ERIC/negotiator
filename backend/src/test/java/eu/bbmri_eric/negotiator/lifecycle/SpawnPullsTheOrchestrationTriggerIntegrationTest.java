@@ -47,20 +47,28 @@ class SpawnPullsTheOrchestrationTriggerIntegrationTest {
 
   /**
    * {@code negotiation-1} is IN_PROGRESS, and its one Resource (row 4) is pinned and already
-   * delivered. The admin links row 5 with a delivered State of its own.
+   * delivered. Row 5 is linked with a delivered State but no pin, as a link written before pinning
+   * at link time existed. The admin then links row 6, delivered too, which pins when linked, so
+   * only Spawn's pin of row 5 can finish the Negotiation.
    */
   @Test
   @WithMockNegotiatorUser(id = ADMIN, authorities = "ROLE_ADMIN")
-  @DisplayName("a delivered Resource added to a running Negotiation concludes it once Spawn ran")
-  void addingAFinishedResourceToARunningNegotiation_concludesItOnceSpawnHasRun() {
+  @DisplayName(
+      "a delivered but unpinned Resource of a running Negotiation concludes it once Spawn ran")
+  void aDeliveredUnpinnedResourceOfARunningNegotiation_concludesItOnceSpawnHasRun() {
     String negotiation = "negotiation-1";
     jdbc.update(
         "update negotiation_resource_link set current_state = ?"
             + " where negotiation_id = ? and resource_id = 4",
         MADE_AVAILABLE,
         negotiation);
+    jdbc.update(
+        "insert into negotiation_resource_link (negotiation_id, resource_id, current_state)"
+            + " values (?, 5, ?)",
+        negotiation,
+        MADE_AVAILABLE);
 
-    override(negotiation, MADE_AVAILABLE, 5L);
+    override(negotiation, MADE_AVAILABLE, 6L);
 
     await()
         .atMost(Duration.ofSeconds(10))

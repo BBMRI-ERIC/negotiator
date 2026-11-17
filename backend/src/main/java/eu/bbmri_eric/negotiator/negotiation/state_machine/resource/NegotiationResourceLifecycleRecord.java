@@ -5,8 +5,6 @@ import eu.bbmri_eric.negotiator.governance.resource.Resource;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationTimelineEvent;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -35,25 +33,22 @@ public class NegotiationResourceLifecycleRecord extends AuditEntity
   @JoinColumn(name = "resource_id", referencedColumnName = "id")
   private Resource resource;
 
-  @Enumerated(EnumType.STRING)
-  private NegotiationResourceState changedTo;
+  /**
+   * The row id of the State reached, in the Definition Version the Resource is pinned to, or for a
+   * Resource with no pin in the version active when the Record was written. A plain id rather than
+   * an association, because the State belongs to the Lifecycle.
+   */
+  @Column(name = "state_id", nullable = false, updatable = false)
+  private Long stateId;
 
   /**
-   * A record of a Resource reaching the State with this name.
-   *
-   * <p>The link entity carries a State name but this row stores an enum, so the name is converted
-   * here, as in {@link
-   * eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationLifecycleRecord#forStateNamed}.
+   * A record of a Resource reaching this State.
    *
    * @param resource the Resource whose State changed
-   * @param stateName the name of the State reached, or null
+   * @param stateId the row id of the State reached
    */
-  public static NegotiationResourceLifecycleRecord forStateNamed(
-      Resource resource, String stateName) {
-    return NegotiationResourceLifecycleRecord.builder()
-        .resource(resource)
-        .changedTo(stateName == null ? null : NegotiationResourceState.valueOf(stateName))
-        .build();
+  public static NegotiationResourceLifecycleRecord reaching(Resource resource, long stateId) {
+    return NegotiationResourceLifecycleRecord.builder().resource(resource).stateId(stateId).build();
   }
 
   @Override
@@ -62,9 +57,9 @@ public class NegotiationResourceLifecycleRecord extends AuditEntity
   }
 
   @Override
-  public String getText() {
+  public String getText(String stateLabel) {
     return "%s changed the status of %s to %s"
-        .formatted(getTriggeredBy(), resource.getSourceId(), changedTo.getLabel());
+        .formatted(getTriggeredBy(), resource.getSourceId(), stateLabel);
   }
 
   @Override

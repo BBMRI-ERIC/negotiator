@@ -185,7 +185,6 @@ public class NegotiationServiceTest {
     request.setResources(Set.of(new Resource()));
     negotiation.setResources(request.getResources());
     negotiation.setId("negotiation-1");
-    negotiation.setCurrentState("SUBMITTED");
     when(requestRepository.findById("requestID")).thenReturn(Optional.of(request));
     when(modelMapper.map(negotiationCreateDTO, Negotiation.class)).thenReturn(negotiation);
     NegotiationDTO savedDTO = new NegotiationDTO();
@@ -212,7 +211,6 @@ public class NegotiationServiceTest {
     request.setResources(Set.of(new Resource()));
     negotiation.setResources(request.getResources());
     negotiation.setId("negotiation-2");
-    negotiation.setCurrentState("DRAFT");
     when(requestRepository.findById("requestID")).thenReturn(Optional.of(request));
     when(modelMapper.map(negotiationCreateDTO, Negotiation.class)).thenReturn(negotiation);
     NegotiationDTO savedDTO = new NegotiationDTO();
@@ -308,12 +306,11 @@ public class NegotiationServiceTest {
       authEmail = "researcher@aai.eu",
       authorities = {"ROLE_RESEARCHER"})
   void testDeleteNegotiation_fails_when_CreatorIsDifferent() {
-    Negotiation negotiation = Negotiation.builder().build();
+    Negotiation negotiation = Negotiation.builder().currentState("DRAFT").build();
     Request request = new Request();
     request.setResources(Set.of(new Resource()));
     negotiation.setId("negotiation-id");
     negotiation.setResources(request.getResources());
-    negotiation.setCurrentState("DRAFT");
 
     when(negotiationRepository.findById("negotiation-id")).thenReturn(Optional.of(negotiation));
     when(personRepository.isNegotiationCreator(2L, "negotiation-id")).thenReturn(false);
@@ -330,12 +327,11 @@ public class NegotiationServiceTest {
       authEmail = "researcher@aai.eu",
       authorities = {"ROLE_RESEARCHER"})
   void testDeleteNegotiation_fails_when_notInDraftState() {
-    Negotiation negotiation = Negotiation.builder().build();
+    Negotiation negotiation = Negotiation.builder().currentState("SUBMITTED").build();
     Request request = new Request();
     request.setResources(Set.of(new Resource()));
     negotiation.setId("negotiation-id");
     negotiation.setResources(request.getResources());
-    negotiation.setCurrentState("SUBMITTED");
 
     when(personRepository.isNegotiationCreator(2L, "negotiation-id")).thenReturn(true);
     when(negotiationRepository.findById("negotiation-id")).thenReturn(Optional.of(negotiation));
@@ -352,12 +348,11 @@ public class NegotiationServiceTest {
       authEmail = "researcher@aai.eu",
       authorities = {"ROLE_RESEARCHER"})
   void testDeleteNegotiation_fails_when_negotiationNotFound() {
-    Negotiation negotiation = Negotiation.builder().build();
+    Negotiation negotiation = Negotiation.builder().currentState("SUBMITTED").build();
     Request request = new Request();
     request.setResources(Set.of(new Resource()));
     negotiation.setId("negotiation-id");
     negotiation.setResources(request.getResources());
-    negotiation.setCurrentState("SUBMITTED");
 
     when(personRepository.isNegotiationCreator(2L, "negotiation-id")).thenReturn(true);
     when(negotiationRepository.findById("negotiation-id")).thenReturn(Optional.empty());
@@ -374,12 +369,11 @@ public class NegotiationServiceTest {
       authEmail = "researcher@aai.eu",
       authorities = {"ROLE_RESEARCHER"})
   void testDeleteNegotiation_ok_whenCreator() {
-    Negotiation negotiation = Negotiation.builder().build();
+    Negotiation negotiation = Negotiation.builder().currentState("DRAFT").build();
     Request request = new Request();
     request.setResources(Set.of(new Resource()));
     negotiation.setId("negotiation-id");
     negotiation.setResources(request.getResources());
-    negotiation.setCurrentState("DRAFT");
 
     when(personRepository.isNegotiationCreator(2L, "negotiation-id")).thenReturn(true);
     when(negotiationRepository.findById("negotiation-id")).thenReturn(Optional.of(negotiation));
@@ -393,12 +387,11 @@ public class NegotiationServiceTest {
       authEmail = "admin@negotiator.dev",
       authorities = {"ROLE_ADMIN"})
   void testDeleteNegotiation_ok_whenAdministrator() {
-    Negotiation negotiation = Negotiation.builder().build();
+    Negotiation negotiation = Negotiation.builder().currentState("DRAFT").build();
     Request request = new Request();
     request.setResources(Set.of(new Resource()));
     negotiation.setId("negotiation-id");
     negotiation.setResources(request.getResources());
-    negotiation.setCurrentState("DRAFT");
 
     when(personRepository.isNegotiationCreator(2L, "negotiation-id")).thenReturn(false);
     when(negotiationRepository.findById("negotiation-id")).thenReturn(Optional.of(negotiation));
