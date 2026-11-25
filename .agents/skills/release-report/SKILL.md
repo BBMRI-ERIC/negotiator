@@ -5,7 +5,7 @@ disable-model-invocation: true
 argument-hint: <base> <head> [report]
 ---
 
-Runs the `.github/workflows/release-range-report.md` workflow locally: same Evidence Bundle script, same prompt from the working tree, a subagent in place of the gh-aw agent. The saved report is a deliverable; the **simulation notes** beside it are a tuning aid.
+Runs the task of the `.github/workflows/release-range-report.md` workflow locally: the same Evidence Bundle script and the same prompt, read from the working tree, handed to a subagent.
 
 ## 1. Settle the inputs
 
@@ -38,14 +38,11 @@ It reads the workflow and the report's prompt file from the working tree, so unc
 
 ## 4. Generate the report
 
-Spawn one subagent (`general-purpose`, session model: omit `model`). Its prompt is [simulate.md](simulate.md) with `<workspace>` and `<repo>` (the repository root) filled in. It returns two fenced sections, `REPORT` and `NOTES`.
-
-Save `REPORT` to `<workspace>/.release-range/report.md` and `NOTES` to `<workspace>/.release-range/simulation-notes.md`. Done when `report.md` starts with the report's `#` heading.
+Spawn one subagent (`general-purpose`, session model: omit `model`). Its prompt is [local-environment.md](local-environment.md) with `<workspace>` and `<repo>` (the repository root) filled in. Done when `<workspace>/.release-range/report.md` exists and starts with the report's `#` heading.
 
 ## 5. Hand over
 
 Tell the user:
 
-- the paths of `report.md` and `simulation-notes.md`,
-- the bundle counts from its README and a three-line summary of the report,
-- the simulation notes that point at a prompt or bundle fix.
+- the path of `report.md`,
+- the bundle counts from its README and a three-line summary of the report.
