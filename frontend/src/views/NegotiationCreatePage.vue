@@ -206,51 +206,36 @@ const isNegotiationCreatedToday = computed(() => {
   )
 })
 
+// The access form is built live, but the payload is what the last save stored, so
+// a section or element added to the form since then has no saved value.
 function createAccessFormWithPayload() {
-  const payload = accessFormResponse.value
+  const accessForm = accessFormResponse.value
+  const savedPayload = requestSummary.value.payload
 
-  payload.sections.forEach((section) => {
+  accessForm.sections.forEach((section) => {
     section.elements.forEach((element) => {
-      switch (element.type) {
-        case 'TEXT':
-        case 'TEXT_LARGE':
-          element.value = requestSummary.value.payload
-            ? requestSummary.value.payload[section.name][element.name]
-            : ''
-          break
-        case 'NUMBER':
-          element.value = requestSummary.value.payload
-            ? requestSummary.value.payload[section.name][element.name]
-            : ''
-          break
-        case 'BOOLEAN':
-          element.value = requestSummary.value.payload
-            ? requestSummary.value.payload[section.name][element.name]
-            : ''
-          break
-        case 'SINGLE_CHOICE_DROPDOWN':
-          element.value = requestSummary.value.payload?.[section.name]?.[element.name] ?? ''
-          break
-        case 'MULTIPLE_CHOICE':
-        case 'SINGLE_CHOICE_RADIO':
-          element.value = requestSummary.value.payload
-            ? requestSummary.value.payload[section.name][element.name]
-            : []
-          break
-        case 'FILE':
-          element.value = requestSummary.value.payload
-            ? requestSummary.value.payload[section.name][element.name]
-            : null
-          break
-        default:
-          element.value = requestSummary.value.payload
-            ? requestSummary.value.payload[section.name][element.name]
-            : null // Default fallback
-      }
+      const savedValue = savedPayload?.[section.name]?.[element.name]
+      element.value = savedValue ?? emptyValueFor(element.type)
     })
   })
 
-  return payload
+  return accessForm
+}
+
+function emptyValueFor(elementType) {
+  switch (elementType) {
+    case 'TEXT':
+    case 'TEXT_LARGE':
+    case 'NUMBER':
+    case 'BOOLEAN':
+    case 'SINGLE_CHOICE_DROPDOWN':
+      return ''
+    case 'MULTIPLE_CHOICE':
+    case 'SINGLE_CHOICE_RADIO':
+      return []
+    default:
+      return null
+  }
 }
 
 const returnNavItems = computed(() => {
