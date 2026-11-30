@@ -1,7 +1,7 @@
 <template>
-  <span ref="titleElement" class="negotiation-title" :style="{ WebkitLineClamp: lines }">{{
-    displayTitle
-  }}</span>
+  <span ref="titleElement" class="negotiation-title" :style="{ WebkitLineClamp: lines }">
+    <span ref="textElement">{{ displayTitle }}</span>
+  </span>
 </template>
 
 <script setup>
@@ -16,6 +16,7 @@ const props = defineProps({
 })
 
 const titleElement = ref(null)
+const textElement = ref(null)
 const isTruncated = ref(false)
 let tooltip = null
 
@@ -27,7 +28,7 @@ function measureOverflow() {
 
 function updateTooltip() {
   tooltip?.dispose()
-  tooltip = isTruncated.value ? new Tooltip(titleElement.value, { title: () => props.title }) : null
+  tooltip = isTruncated.value ? new Tooltip(textElement.value, { title: () => props.title }) : null
 }
 
 useResizeObserver(titleElement, measureOverflow)
