@@ -39,7 +39,7 @@
           class="fw-bold v-step-negotiation-0"
           :style="{ color: uiConfiguration.primaryTextColor, textTransform: 'uppercase' }"
         >
-          <NegotiationTitle :title="getNegotiationTitle(negotiation?.payload)" />
+          <NegotiationTitle :title="getNegotiationTitle(negotiation?.payload)" :lines="2" />
         </h1>
         <p
           v-if="negotiation.status === 'DRAFT'"
