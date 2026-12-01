@@ -35,12 +35,7 @@ const expanded = ref(false)
 const isOverflowing = ref(false)
 const uiConfigurationStore = useUiConfiguration()
 
-const primaryColor = computed(
-  () => uiConfigurationStore.uiConfiguration?.theme?.primaryColor || '#26336B',
-)
-const linksColor = computed(
-  () => uiConfigurationStore.uiConfiguration?.theme?.linksColor || primaryColor.value,
-)
+const linksColor = computed(() => uiConfigurationStore.uiConfiguration?.theme?.linksColor)
 
 function measureOverflow() {
   if (expanded.value) return
