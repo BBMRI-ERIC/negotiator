@@ -166,6 +166,51 @@ else
   : >"$OUT/diffs/configuration-properties.diff"
 fi
 
+TEMPLATES_DIR='backend/src/main/resources/templates/'
+EMAIL_CONTEXT='backend/src/main/java/eu/bbmri_eric/negotiator/notification/EmailContextBuilder.java'
+PDF_CONTEXT='backend/src/main/java/eu/bbmri_eric/negotiator/negotiation/pdf/PdfContextBuilder.java'
+git diff "$RANGE" -- "$TEMPLATES_DIR" "$EMAIL_CONTEXT" "$PDF_CONTEXT" >"$OUT/diffs/templates.diff"
+git diff "$RANGE" -- 'backend/Dockerfile' 'frontend/Dockerfile' 'frontend/start.sh' \
+  'frontend/src/config/featureFlags.js' 'frontend/nginx.conf' 'backend/pom.xml' >"$OUT/diffs/runtime.diff"
+git diff "$RANGE" -- 'backend/src/main/java/eu/bbmri_eric/negotiator/common/configuration/security/oauth2/' \
+  >"$OUT/diffs/auth.diff"
+
+# --- Facts: flags for the Upgrade Impact report, no interpretation ----------
+# Prints the lines read from stdin, or "- none" when there are none.
+or_none() {
+  local lines
+  lines=$(cat)
+  if [[ -n "$lines" ]]; then printf '%s\n' "$lines"; else echo "- none"; fi
+}
+
+changed_yes_no() {
+  if git diff --quiet "$RANGE" -- "$1"; then echo "no"; else echo "yes"; fi
+}
+
+TEMPLATE_FACTS=$(git diff --name-status "$RANGE" -- "${TEMPLATES_DIR}*.html" | awk -F'\t' '
+  { kind = ($1 == "A") ? "added" : ($1 == "D") ? "deleted" : ($1 ~ /^R/) ? "renamed" : "modified"
+    printf "- %s `%s`\n", kind, $NF }' | or_none)
+
+UI_PARAMETER_MIGRATIONS=$(
+  git diff --name-only --diff-filter=A "$RANGE" -- 'backend/src/main/resources/db/migration/' \
+    | while read -r file; do
+        if git grep -qi 'ui_parameter' "$HEAD_SHA" -- "$file"; then echo "- \`$file\`"; fi
+      done | or_none
+)
+
+# @Value / @Profile / @ConditionalOnProperty / @Scheduled lines added or removed
+# in backend Java: keys and profiles that live outside the yaml.
+CONFIG_USAGE_FACTS=$(git diff -U0 "$RANGE" -- 'backend/src/main/java' | awk '
+  /^--- / { old = substr($0, 7); next }
+  /^\+\+\+ / { new = substr($0, 7); next }
+  /^[+-]/ && /@Value\(|@Profile\(|@ConditionalOnProperty|@Scheduled\(/ {
+    sign = substr($0, 1, 1)
+    line = substr($0, 2)
+    gsub(/^[ \t]+|[ \t]+$/, "", line)
+    if (sign == "+") printf "- added in `%s`: `%s`\n", new, line
+    else printf "- removed from `%s`: `%s`\n", old, line
+  }' | or_none)
+
 # --- Index ------------------------------------------------------------------
 NO_PR_COUNT=$(awk -F'\t' 'NR > 1 && $4 == "no PR"' "$OUT/commits.tsv" | wc -l)
 cat >"$OUT/README.md" <<EOF
@@ -185,8 +230,32 @@ cat >"$OUT/README.md" <<EOF
 | \`diffs/migrations.diff\` | Flyway migrations (\`backend/src/main/resources/db/migration/\`). |
 | \`diffs/application-config.diff\` | \`backend/src/main/resources/application*.yaml\`. |
 | \`diffs/configuration-properties.diff\` | Classes annotated \`@ConfigurationProperties\`. |
+| \`diffs/templates.diff\` | Default HTML templates (\`$TEMPLATES_DIR\`) and the template context builders (\`EmailContextBuilder\`, \`PdfContextBuilder\`). |
+| \`diffs/runtime.diff\` | Images and runtime: \`backend/Dockerfile\`, \`frontend/Dockerfile\`, \`frontend/start.sh\`, \`frontend/src/config/featureFlags.js\`, \`frontend/nginx.conf\`, \`backend/pom.xml\`. |
+| \`diffs/auth.diff\` | OAuth2 / JWT configuration (\`common/configuration/security/oauth2/\`). |
 
 Any other diff: \`git diff $BASE_SHA..$HEAD_SHA -- <path>\`.
+
+## Admin UI facts
+
+Default templates changed (\`templates/*.html\`):
+
+$TEMPLATE_FACTS
+
+Template context builders changed:
+
+- \`EmailContextBuilder\`: $(changed_yes_no "$EMAIL_CONTEXT")
+- \`PdfContextBuilder\`: $(changed_yes_no "$PDF_CONTEXT")
+
+New migrations that mention \`ui_parameter\` (their SQL is in \`diffs/migrations.diff\`):
+
+$UI_PARAMETER_MIGRATIONS
+
+## Config usage facts
+
+\`@Value(\`, \`@Profile(\`, \`@ConditionalOnProperty\` and \`@Scheduled(\` lines added or removed in \`backend/src/main/java\`:
+
+$CONFIG_USAGE_FACTS
 EOF
 
 echo "Evidence Bundle written to $OUT: $COMMIT_COUNT commits, ${#PR_ORDER[@]} PRs ($BOT_COUNT bots, $BOT_HUMAN_COUNT human-modified)."

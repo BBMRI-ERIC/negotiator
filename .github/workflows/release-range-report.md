@@ -18,6 +18,7 @@ on:
         type: choice
         options:
           - test-plan
+          - upgrade-impact
 
 permissions:
   contents: read
@@ -117,4 +118,8 @@ Write the finished report, in GitHub-flavoured Markdown and in the layout the re
 
 {{#if github.event.inputs.report == 'test-plan'}}
 {{#runtime-import .github/release-range-reports/test-plan.md}}
+{{/if}}
+
+{{#if github.event.inputs.report == 'upgrade-impact'}}
+{{#runtime-import .github/release-range-reports/upgrade-impact.md}}
 {{/if}}
