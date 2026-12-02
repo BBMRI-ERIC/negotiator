@@ -1,7 +1,7 @@
 <template>
-  <span ref="titleElement" class="negotiation-title" :style="{ WebkitLineClamp: lines }">
-    <span ref="textElement">{{ displayTitle }}</span>
-  </span>
+  <span ref="titleElement" class="negotiation-title" :style="{ WebkitLineClamp: lines }">{{
+    displayTitle
+  }}</span>
 </template>
 
 <script setup>
@@ -16,19 +16,22 @@ const props = defineProps({
 })
 
 const titleElement = ref(null)
-const textElement = ref(null)
 const isTruncated = ref(false)
 let tooltip = null
 
 const displayTitle = computed(() => (props.title ? props.title : 'Untitled'))
 
+// Glyphs overhang a tight line-height (e.g. headings) by a few pixels, so scrollHeight
+// exceeds clientHeight even when nothing is clamped. Clamped text hides at least a full line.
 function measureOverflow() {
-  isTruncated.value = titleElement.value.scrollHeight > titleElement.value.clientHeight
+  const element = titleElement.value
+  const lineHeight = parseFloat(getComputedStyle(element).lineHeight)
+  isTruncated.value = element.scrollHeight - element.clientHeight > lineHeight / 2
 }
 
 function updateTooltip() {
   tooltip?.dispose()
-  tooltip = isTruncated.value ? new Tooltip(textElement.value, { title: () => props.title }) : null
+  tooltip = isTruncated.value ? new Tooltip(titleElement.value, { title: () => props.title }) : null
 }
 
 useResizeObserver(titleElement, measureOverflow)
