@@ -86,7 +86,6 @@ public class OrganizationServiceImpl implements OrganizationService {
   public OrganizationDTO updateOrganizationById(Long id, OrganizationUpdateDTO updateDTO) {
     Organization organization =
         organizationRepository.findById(id).orElseThrow(() -> new EntityNotFoundException(id));
-    System.out.println(updateDTO.toString());
     modelMapper.getConfiguration().setSkipNullEnabled(true);
     modelMapper
         .typeMap(OrganizationUpdateDTO.class, Organization.class)

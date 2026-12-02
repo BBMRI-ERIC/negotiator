@@ -207,7 +207,6 @@ public class AttachmentControllerTests {
     attachment = repository.saveAndFlush(attachment);
     attachment.setCreatedBy(otherUser); // inherited from AuditEntity
     String attachmentId = attachment.getId();
-    System.out.println(attachment.getCreatedBy().getName());
     assertNotNull(attachmentId);
     mockMvc
         .perform(delete("/v3/attachments/{id}", attachmentId))
