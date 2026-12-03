@@ -24,7 +24,7 @@ Step 1 is done when every row of `prs.md` and every `no PR` commit has a kind.
 
 - **Highlight:** a `###` title, then 1–3 sentences on what the user can now do and why it helps, with the key phrase in **bold**.
 - **Improvement:** one line.
-- **Bug Fix:** one line, `**<Area>**: <what now works>`. Areas are the parts of the product a user navigates to: Negotiations, Access Forms, Requests, Administration, Governance, Notifications, and so on.
+- **Bug Fix:** one sentence on what now works, naming the screen or area where the user meets it, e.g. *"In the access form editor, Edit Access Form now saves a changed form name."*
 - **Feature flags:** when a Highlight or Improvement only works with a feature flag on, describe the feature without the flag and end with *"Available where enabled by your Negotiator administrators."* A flag shows up as a new `FEATURE_FLAG_*` in `frontend/start.sh` or a `v-if` on a flag in the `.vue` files.
 - **User language:** name screens, buttons and roles the way a user sees them (Requester, Representative, Collaborator, Network Manager, Administrator). Class names, endpoints and config keys stay out.
 - **Citation:** end every item with a hidden comment naming its PRs and closing issues, e.g. `<!-- #1250, #1243 -->`. Cite a `no PR` commit by short SHA. Items carry no visible PR or issue links.
@@ -58,7 +58,7 @@ You can now **<key phrase>**. <Why it helps.> <!-- #n -->
 
 ## Bug Fixes
 
-- **<Area>**: <one line> <!-- #n -->
+- <one sentence> <!-- #n -->
 
 This release also includes maintenance updates.
 
