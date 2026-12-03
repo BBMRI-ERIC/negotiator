@@ -29,7 +29,7 @@ A change is **breaking** when the upgrade fails, or behaviour changes, unless th
 
 - A property or env var (backend or frontend) is removed or renamed.
 - A new key has no default.
-- Any default changes, including a frontend flag default in `frontend/start.sh`.
+- Any default changes, including a frontend flag default in `frontend/start.sh`. A changed `logging.level.*` default changes only the log output: list it in the Service configuration `Info:` line.
 - The image contract changes: port, UID, volumes, healthcheck path, required env.
 - A library is removed that operator config may reference, e.g. a logback appender used in a mounted logback config.
 - A new database requirement: a Postgres extension or a minimum version.
@@ -50,7 +50,7 @@ New optional keys and opt-in profiles with safe defaults need no action: list th
 
 **Manual steps → In the application UI.** One item per action, written as what changed · where to act · what to do if customised. Take menu and section labels from `frontend/src/views/AdminSettingsPage.vue` and `frontend/src/components/AdminSettingsUiConfiguration.vue` at the head SHA.
 
-- **Changed default template** (`EMAIL`, `EMAIL_FOOTER`, `LOGO`, `PDF_NEGOTIATION_SUMMARY`): at startup the instance replaces every template that was never customised with the new default, so only customised copies need action. Summarise what changed in the template, then: "Reset Template discards your edits. If you customised *NAME*, reset it in Admin Settings → Templates → Reset Template. To keep your edits, merge the change by hand."
+- **Changed default template** (`EMAIL`, `EMAIL_FOOTER`, `LOGO`, `PDF_NEGOTIATION_SUMMARY`): at startup the instance replaces every template that was never customised with the new default, so only customised copies need action. Summarise what changed in the template, then: "Reset Template discards your edits. If you customised *NAME*, click **Reset Template**. To keep your edits, merge the change by hand."
 - **Removed or renamed template variable:** name it: "Customised templates using `${x}` will break; replace it with …". This is breaking.
 - **`ui_parameter` migration** (Admin Settings → UI Configuration → *section*, e.g. Login page Settings), by statement:
   - `INSERT`: "New setting, default *Y*. Review it."
@@ -100,7 +100,7 @@ Info: <new optional keys and opt-in profiles, comma-separated>
 
 ### In the application UI
 
-- **<template or setting>**: <what changed>. <Where to act>. <What to do if customised>.
+- **<template or setting>**: <what changed>. Open <menu path>. <What to do if customised>.
   Evidence: <file> (<PR link>)
 
 ## Database migrations
