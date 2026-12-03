@@ -117,7 +117,7 @@ The **Evidence Bundle** in `.release-range/bundle/` holds everything that change
 
 Write the finished report, in GitHub-flavoured Markdown and in the layout the report section below gives, to `.release-range/report.md` with the edit tool. The workflow publishes that file to the job summary and as an artifact. When the file is written, call `noop` with a one-line summary of the report, such as how many PRs it covers.
 
-Before writing the file, reread every line of the draft against the Writing rules below and fix each line that breaks one.
+Before writing the file, reread every line of the draft against every Writing section in this prompt and fix each line that breaks one.
 
 ## Writing
 
@@ -132,10 +132,12 @@ The report's layout comes first: headings, bold labels, bullets and their punctu
 
 {{#if github.event.inputs.report == 'test-plan'}}
 {{#runtime-import .github/release-range-reports/test-plan.md}}
+{{#runtime-import .github/release-range-reports/simplified-technical-english.md}}
 {{/if}}
 
 {{#if github.event.inputs.report == 'upgrade-impact'}}
 {{#runtime-import .github/release-range-reports/upgrade-impact.md}}
+{{#runtime-import .github/release-range-reports/simplified-technical-english.md}}
 {{/if}}
 
 {{#if github.event.inputs.report == 'release-notes'}}

@@ -21,20 +21,22 @@ Step 1 is done when every row of `prs.md` and every `no PR` commit has a weight.
 
 ### Step 2: Write the lines
 
-Write each scenario the way a colleague would hand it over:
+Write each scenario as a short run of instructions, one per sentence:
 
-> Log in as **<role>**, go to **<screen>**, do <this and that>. Look for <result>.
+> Log in as **<role>**. Go to **<screen>**. <One action per sentence.> Make sure that <result>.
+
+A smoke line is one action and one check: "Open the channel dropdown of a negotiation. Make sure that it shows **Request-wide**."
 
 - **Roles** use the Negotiator's names: Requester, Representative, Collaborator, Network Manager, Administrator.
 - **The code at the head ref is the truth.** PR descriptions, issues and docs go stale; when they disagree with the code, follow the code. Take button labels, screen names and who sees a control from the `.vue` files at the head SHA (`git show <head-sha>:<path>`: button text, `v-if` conditions, routes).
-- **Bug fixes** take their steps from the closing issue: *How to reproduce* becomes the steps, *What should happen* becomes the thing to look for.
+- **Bug fixes** take their steps from the closing issue: *How to reproduce* becomes the steps, *What should happen* becomes the "Make sure that" check.
 - **Features** take their steps from the closing issue's acceptance criteria and the PR description, checked against the code.
 - **Inferred steps:** when the evidence leaves the path open, write your best guess and end the scenario or smoke line with `⚠ steps inferred`.
 - **Citations:** end each line with its PRs and closing issues as links, e.g. `([#1309](https://github.com/BBMRI-ERIC/negotiator/pull/1309), closes [#1201](https://github.com/BBMRI-ERIC/negotiator/issues/1201))`.
-- **Regression lines** name the area, an action that runs the changed code path, and why it is at risk, e.g. "Export a negotiation with a DOCX attachment as PDF and check the layout: the PDF library was replaced ([#1222](…))." Uploading a file doesn't exercise a converter; exporting it does.
+- **Regression lines** name the area, an action that runs the changed code path, and why it is at risk, e.g. "PDF export: Export a negotiation with a DOCX attachment as PDF. Make sure that the attachment shows with its layout. The project replaced the PDF library ([#1222](…))." Uploading a file doesn't exercise a converter; exporting it does.
 - **Set-up:** collect every feature flag, Spring profile and data prerequisite the lines need (an API token, a webhook receiver, more than N resources). Give flags by their exact names and defaults, read at the head SHA from `frontend/src/config/featureFlags.js`, `frontend/start.sh`, `backend/src/main/resources/application.yaml` and `diffs/application-config.diff`. A line that needs one names it briefly ("with the collaborators flag on").
 
-A scenario is two to four sentences. A tester reads the whole plan; brevity is what makes that happen.
+Write only the steps a tester needs to reach the change and check it. A tester reads the whole plan; brevity is what makes that happen.
 
 ### Step 3: Assemble the report
 
@@ -52,8 +54,8 @@ Use this layout:
 
 ## <Feature area>
 
-- **<Scenario title>.** Log in as … Look for … (<citations>)
-- <Smoke line> (<citations>)
+- **<Scenario title>.** Log in as … Go to … Make sure that … (<citations>)
+- <Action>. Make sure that … (<citations>)
 
 ## Regression
 
@@ -73,7 +75,7 @@ Use this layout:
 Before writing the file, check the draft:
 
 - Every PR in `prs.md` and every `no PR` commit appears in exactly one place: cited by a line, or counted under Not covered. The cited PRs plus the Not covered PR counts equal the rows in `prs.md`.
-- Every scenario is four sentences or fewer.
+- Every scenario and smoke line is a run of imperative sentences with at least one "Make sure that" check.
 - Every flag a line relies on is listed under Set-up.
 
 The report is done when all three checks hold.

@@ -50,12 +50,12 @@ New optional keys and opt-in profiles with safe defaults need no action: list th
 
 **Manual steps → In the application UI.** One item per action, written as what changed · where to act · what to do if customised:
 
-- **Changed default template** (`EMAIL`, `EMAIL_FOOTER`, `LOGO`, `PDF_NEGOTIATION_SUMMARY`): at startup the instance replaces every template that was never customised with the new default, so only customised copies need action. Summarise what changed in the template, then: "If you customised *NAME*: reset it (Settings → Templates → Reset Template; this discards your edits) or merge the change by hand."
+- **Changed default template** (`EMAIL`, `EMAIL_FOOTER`, `LOGO`, `PDF_NEGOTIATION_SUMMARY`): at startup the instance replaces every template that was never customised with the new default, so only customised copies need action. Summarise what changed in the template, then: "Reset Template discards your edits. If you customised *NAME*, reset it in Settings → Templates → Reset Template. To keep your edits, merge the change by hand."
 - **Removed or renamed template variable:** name it: "Customised templates using `${x}` will break; replace it with …". This is breaking.
 - **`ui_parameter` migration** (Settings → UI configuration → *category*), by statement:
-  - `INSERT`: new setting *X*, default *Y*; review it.
-  - `UPDATE … WHERE … AND value = '<old>'` (guarded): default of *X* changed A → B; updated for you if you kept the old default; if you customised it, decide whether to adopt B.
-  - `UPDATE` without a value guard: **your value for *X* was overwritten with B**; re-apply your customisation. This is breaking.
+  - `INSERT`: "New setting *X*, default *Y*. Review it."
+  - `UPDATE … WHERE … AND value = '<old>'` (guarded): "The default of *X* changed from A to B. The migration updated it if you kept the old default. If you customised it, decide if you adopt B."
+  - `UPDATE` without a value guard: "**The migration overwrote your value for *X* with B.** Re-apply your customisation." This is breaking.
   - `DELETE`: one `Info:` line, no action.
 
 When Admin UI facts lists no changed template, no changed context builder and no `ui_parameter` migration, this subgroup is empty.
