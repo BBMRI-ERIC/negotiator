@@ -83,12 +83,27 @@ post-steps:
       else
         echo "## Release range report: no $REPORT report was written" >>"$GITHUB_STEP_SUMMARY"
       fi
+  - name: Name the report by its range
+    id: name
+    if: always()
+    env:
+      BASE_REF: ${{ github.event.inputs.base }}
+      HEAD_REF: ${{ github.event.inputs.head }}
+      REPORT: ${{ github.event.inputs.report }}
+    run: |
+      name="${REPORT}-${BASE_REF//\//-}..${HEAD_REF//\//-}"
+      echo "name=$name" >>"$GITHUB_OUTPUT"
+      src="$GITHUB_WORKSPACE/.release-range/report.md"
+      if [[ -s "$src" ]]; then
+        mkdir -p "$GITHUB_WORKSPACE/.release-range/out"
+        cp "$src" "$GITHUB_WORKSPACE/.release-range/out/$name.md"
+      fi
   - name: Upload the report
     if: always()
     uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
     with:
-      name: ${{ github.event.inputs.report }}
-      path: ${{ github.workspace }}/.release-range/report.md
+      name: ${{ steps.name.outputs.name }}
+      path: ${{ github.workspace }}/.release-range/out/${{ steps.name.outputs.name }}.md
       if-no-files-found: warn
       retention-days: 30
   - name: Upload the Evidence Bundle

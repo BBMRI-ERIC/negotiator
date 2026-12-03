@@ -44,14 +44,14 @@ Spawn one subagent (`general-purpose`, session model: omit `model`) with this pr
 Read the task in <workspace>/prompt.md and carry it out. It was written for a GitHub Actions run; here it runs on a local machine, which differs in three ways:
 - .release-range/ is <workspace>/.release-range/.
 - The repository is <repo>; run git as `git -C <repo> …`.
-- Write the report to <workspace>/.release-range/report.md. In place of `noop`, end with the one-line summary as your reply.
+- Your reply is the output: in place of writing .release-range/report.md and calling `noop`, reply with the full report, starting at its `#` heading, and nothing else.
 ```
 
-Done when `<workspace>/.release-range/report.md` exists and starts with the report's `#` heading.
+Save the subagent's reply with `Write` as `<workspace>/<report>-<base>..<head>.md`, each `/` in a ref replaced by `-` (e.g. `release-notes-v3.24.2..v3.25.0-rc4.md`). Done when that file exists and starts with the report's `#` heading.
 
 ## 5. Hand over
 
 Tell the user:
 
-- the path of `report.md`,
+- the path of the saved report,
 - the bundle counts from its README and a three-line summary of the report.
