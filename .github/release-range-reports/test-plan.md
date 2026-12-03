@@ -34,7 +34,7 @@ A smoke line is one action and one check: "Open the channel dropdown of a negoti
 - **Inferred steps:** when the evidence leaves the path open, write your best guess and end the scenario or smoke line with `⚠ steps inferred`.
 - **Citations:** end each line with its PRs and closing issues as links, e.g. `([#1309](https://github.com/BBMRI-ERIC/negotiator/pull/1309), closes [#1201](https://github.com/BBMRI-ERIC/negotiator/issues/1201))`.
 - **Regression lines** name the area, an action that runs the changed code path, and why it is at risk, e.g. "PDF export: Export a negotiation with a DOCX attachment as PDF. Make sure that the attachment shows with its layout. The project replaced the PDF library ([#1222](…))." Uploading a file doesn't exercise a converter; exporting it does.
-- **Set-up:** collect every feature flag, Spring profile and data prerequisite the lines need (an API token, a webhook receiver, more than N resources). Give flags by their exact names and defaults, read at the head SHA from `frontend/src/config/featureFlags.js`, `frontend/start.sh`, `backend/src/main/resources/application.yaml` and `diffs/application-config.diff`. A line that needs one names it briefly ("with the collaborators flag on").
+- **Set-up:** collect every feature flag, Spring profile and data prerequisite the lines need (an API token, a webhook receiver, more than N resources). Give flags by their exact names and defaults, read at the head SHA from `frontend/src/config/featureFlags.js`, `frontend/start.sh`, `backend/src/main/resources/application.yaml` and `diffs/application-config.diff`. A scenario that needs one names it briefly ("with the collaborators flag on").
 
 Write only the steps a tester needs to reach the change and check it. A tester reads the whole plan; brevity is what makes that happen.
 
@@ -49,7 +49,7 @@ Use this layout:
 
 ## Set-up
 
-- `<FLAG_OR_PROPERTY>` (default `<value>`): <set it to what, for which lines>
+- `<FLAG_OR_PROPERTY>` (default `<value>`): <set it to what, for which scenarios by title>
 - <data or tooling prerequisite>
 
 ## <Feature area>

@@ -48,14 +48,14 @@ Each change then goes to its section:
 
 New optional keys and opt-in profiles with safe defaults need no action: list them in one `Info:` line after the items.
 
-**Manual steps → In the application UI.** One item per action, written as what changed · where to act · what to do if customised:
+**Manual steps → In the application UI.** One item per action, written as what changed · where to act · what to do if customised. Take menu and section labels from `frontend/src/views/AdminSettingsPage.vue` and `frontend/src/components/AdminSettingsUiConfiguration.vue` at the head SHA.
 
-- **Changed default template** (`EMAIL`, `EMAIL_FOOTER`, `LOGO`, `PDF_NEGOTIATION_SUMMARY`): at startup the instance replaces every template that was never customised with the new default, so only customised copies need action. Summarise what changed in the template, then: "Reset Template discards your edits. If you customised *NAME*, reset it in Settings → Templates → Reset Template. To keep your edits, merge the change by hand."
+- **Changed default template** (`EMAIL`, `EMAIL_FOOTER`, `LOGO`, `PDF_NEGOTIATION_SUMMARY`): at startup the instance replaces every template that was never customised with the new default, so only customised copies need action. Summarise what changed in the template, then: "Reset Template discards your edits. If you customised *NAME*, reset it in Admin Settings → Templates → Reset Template. To keep your edits, merge the change by hand."
 - **Removed or renamed template variable:** name it: "Customised templates using `${x}` will break; replace it with …". This is breaking.
-- **`ui_parameter` migration** (Settings → UI configuration → *category*), by statement:
-  - `INSERT`: "New setting *X*, default *Y*. Review it."
-  - `UPDATE … WHERE … AND value = '<old>'` (guarded): "The default of *X* changed from A to B. The migration updated it if you kept the old default. If you customised it, decide if you adopt B."
-  - `UPDATE` without a value guard: "**The migration overwrote your value for *X* with B.** Re-apply your customisation." This is breaking.
+- **`ui_parameter` migration** (Admin Settings → UI Configuration → *section*, e.g. Login page Settings), by statement:
+  - `INSERT`: "New setting, default *Y*. Review it."
+  - `UPDATE … WHERE … AND value = '<old>'` (guarded): "The default changed from A to B. The migration updated the value if you kept the old default. If you customised the value, decide if you adopt B."
+  - `UPDATE` without a value guard: "**The migration overwrote your value with B.** Re-apply your customisation." This is breaking.
   - `DELETE`: one `Info:` line, no action.
 
 When Admin UI facts lists no changed template, no changed context builder and no `ui_parameter` migration, this subgroup is empty.
