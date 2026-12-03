@@ -19,6 +19,7 @@ on:
         options:
           - test-plan
           - upgrade-impact
+          - release-notes
 
 permissions:
   contents: read
@@ -122,4 +123,8 @@ Write the finished report, in GitHub-flavoured Markdown and in the layout the re
 
 {{#if github.event.inputs.report == 'upgrade-impact'}}
 {{#runtime-import .github/release-range-reports/upgrade-impact.md}}
+{{/if}}
+
+{{#if github.event.inputs.report == 'release-notes'}}
+{{#runtime-import .github/release-range-reports/release-notes.md}}
 {{/if}}

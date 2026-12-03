@@ -42,6 +42,9 @@ resolve_ref() {
 
 BASE_SHA=$(resolve_ref "$BASE_INPUT")
 HEAD_SHA=$(resolve_ref "$HEAD_INPUT")
+# resolve_ref tries tags first, so head is a tag exactly when this resolves.
+HEAD_KIND="branch"
+git rev-parse --verify --quiet "refs/tags/$HEAD_INPUT^{commit}" >/dev/null && HEAD_KIND="tag"
 
 git merge-base --is-ancestor "$BASE_SHA" "$HEAD_SHA" \
   || fail "\`$BASE_INPUT\` is not an ancestor of \`$HEAD_INPUT\`. Swap them or pick refs on the same line of history."
@@ -211,6 +214,17 @@ CONFIG_USAGE_FACTS=$(git diff -U0 "$RANGE" -- 'backend/src/main/java' | awk '
     else printf "- removed from `%s`: `%s`\n", old, line
   }' | or_none)
 
+# --- Release facts: for the Release Notes header -----------------------------
+# A published (non-draft) GitHub release for a head tag, or "none".
+HEAD_DATE=$(git log -1 --format=%cs "$HEAD_SHA")
+RELEASE_FACT="none"
+if [[ "$HEAD_KIND" == "tag" ]]; then
+  if release=$(gh release view "$HEAD_INPUT" --repo "$REPO" --json url,publishedAt,isDraft 2>/dev/null); then
+    RELEASE_FACT=$(jq -r 'if .isDraft or .publishedAt == null then "none"
+      else "\(.url), published \(.publishedAt[:10])" end' <<<"$release")
+  fi
+fi
+
 # --- Index ------------------------------------------------------------------
 NO_PR_COUNT=$(awk -F'\t' 'NR > 1 && $4 == "no PR"' "$OUT/commits.tsv" | wc -l)
 cat >"$OUT/README.md" <<EOF
@@ -256,6 +270,12 @@ $UI_PARAMETER_MIGRATIONS
 \`@Value(\`, \`@Profile(\`, \`@ConditionalOnProperty\` and \`@Scheduled(\` lines added or removed in \`backend/src/main/java\`:
 
 $CONFIG_USAGE_FACTS
+
+## Release facts
+
+- Head ref kind: $HEAD_KIND
+- Head commit date: $HEAD_DATE
+- GitHub release for the head ref: $RELEASE_FACT (\`none\` for a branch, a draft, or a tag without a release)
 EOF
 
 echo "Evidence Bundle written to $OUT: $COMMIT_COUNT commits, ${#PR_ORDER[@]} PRs ($BOT_COUNT bots, $BOT_HUMAN_COUNT human-modified)."
