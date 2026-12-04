@@ -12,7 +12,7 @@ Go through `prs.md` row by row, then the `no PR` commits in `commits.tsv`, and g
 |---|---|
 | **Highlight** | A new thing a user can now do: a new workflow or capability, one you would demo or lead an announcement with. At most three per release; none is normal for a minor release. When unsure, it is an Improvement. |
 | **Improvement** | A smaller change a user sees or receives: UI, wording, layout, email notifications. |
-| **Bug Fix** | Something a user could hit that now works. A bug introduced and fixed within this Compare Range is left out: users of the base release never saw it. |
+| **Bug Fix** | A fault that a user of the base release could hit. A bug introduced and fixed within this Compare Range is left out: users of the base release never saw it. |
 | **Maintenance** | Dependency bumps, library swaps, and anything with a **security signal**: a Dependabot security PR, a CVE or GHSA id, or a PR or issue that describes a vulnerability. |
 | **Left out** | Refactors, tests, CI, build tooling, docs-only changes, and changes only an operator sees: properties, env vars, images, migrations, API endpoints. |
 
@@ -24,7 +24,7 @@ Step 1 is done when every row of `prs.md` and every `no PR` commit has a kind.
 
 - **Highlight:** a `###` title, then 1–3 sentences on what the user can now do and why it helps, with the key phrase in **bold**.
 - **Improvement:** one line.
-- **Bug Fix:** one sentence on what now works, naming the screen or area where the user meets it, e.g. *"In the access form editor, Edit Access Form now saves a changed form name."*
+- **Bug Fix:** one sentence on what the user now sees or can do where the fault was, naming the screen or area where the user meets it, e.g. *"In the access form editor, Edit Access Form now saves a changed form name."*
 - **Feature flags:** when a Highlight or Improvement only works with a feature flag on, describe the feature without the flag and end with *"Available where enabled by your Negotiator administrators."* A flag shows up as a new `FEATURE_FLAG_*` in `frontend/start.sh` or a `v-if` on a flag in the `.vue` files.
 - **User language:** name screens, buttons and roles the way a user sees them (Requester, Representative, Collaborator, Network Manager, Administrator). Class names, endpoints and config keys stay out.
 - **Citation:** end every item with a hidden comment naming its PRs and closing issues, e.g. `<!-- #1250, #1243 -->`. Cite a `no PR` commit by short SHA. Items carry no visible PR or issue links.

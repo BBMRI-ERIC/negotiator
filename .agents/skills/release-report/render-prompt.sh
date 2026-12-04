@@ -7,7 +7,9 @@
 # Takes the workflow body below the frontmatter, substitutes
 # ${{ github.event.inputs.base|head|report }}, keeps only the
 # {{#if github.event.inputs.report == '<report>'}} block of the chosen report
-# and inlines its {{#runtime-import <path>}} files.
+# and inlines its {{#runtime-import <path>}} files. Inline sub-agent blocks
+# (## agent: ... ## end agent:) are left out: gh-aw extracts them from the
+# prompt, and the skill runs the reviewer as its own subagent.
 set -euo pipefail
 
 ROOT=$(git rev-parse --show-toplevel)
@@ -62,4 +64,8 @@ awk -v base="$BASE" -v head="$HEAD" -v report="$REPORT" -v root="$ROOT" '
     gsub(/\$\{\{ github\.event\.inputs\.report \}\}/, report)
     print
   }
-' "$WORKFLOW"
+' "$WORKFLOW" | awk '
+  /^## agent: / { skip = 1; next }
+  skip && /^## end agent: / { skip = 0; next }
+  !skip
+'

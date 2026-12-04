@@ -72,16 +72,25 @@ pre-agent-steps:
         "$BASE_REF" "$HEAD_REF" "$GITHUB_WORKSPACE/.release-range/bundle"
 
 post-steps:
-  - name: Publish the report to the job summary
+  - name: Publish the report and its review log to the job summary
     if: always()
     env:
       REPORT: ${{ github.event.inputs.report }}
     run: |
       file="$GITHUB_WORKSPACE/.release-range/report.md"
-      if [[ -s "$file" ]]; then
-        cat "$file" >>"$GITHUB_STEP_SUMMARY"
-      else
+      log="$GITHUB_WORKSPACE/.release-range/review.md"
+      if [[ ! -s "$file" ]]; then
         echo "## Release range report: no $REPORT report was written" >>"$GITHUB_STEP_SUMMARY"
+        exit 0
+      fi
+      if [[ ! -s "$log" ]]; then
+        printf '> [!WARNING]\n> **Not reviewed:** the reviewer wrote no review log.\n\n' >>"$GITHUB_STEP_SUMMARY"
+      fi
+      cat "$file" >>"$GITHUB_STEP_SUMMARY"
+      if [[ -s "$log" ]]; then
+        printf '\n<details>\n<summary>Review log</summary>\n\n' >>"$GITHUB_STEP_SUMMARY"
+        cat "$log" >>"$GITHUB_STEP_SUMMARY"
+        printf '\n</details>\n' >>"$GITHUB_STEP_SUMMARY"
       fi
   - name: Name the report by its range
     id: name
@@ -93,17 +102,22 @@ post-steps:
     run: |
       name="${REPORT}-${BASE_REF//\//-}..${HEAD_REF//\//-}"
       echo "name=$name" >>"$GITHUB_OUTPUT"
-      src="$GITHUB_WORKSPACE/.release-range/report.md"
-      if [[ -s "$src" ]]; then
-        mkdir -p "$GITHUB_WORKSPACE/.release-range/out"
-        cp "$src" "$GITHUB_WORKSPACE/.release-range/out/$name.md"
+      dir="$GITHUB_WORKSPACE/.release-range"
+      mkdir -p "$dir/out"
+      if [[ -s "$dir/report.md" ]]; then
+        cp "$dir/report.md" "$dir/out/$name.md"
       fi
-  - name: Upload the report
+      if [[ -s "$dir/review.md" ]]; then
+        cp "$dir/review.md" "$dir/out/$name.review.md"
+      fi
+  - name: Upload the report and its review log
     if: always()
     uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
     with:
       name: ${{ steps.name.outputs.name }}
-      path: ${{ github.workspace }}/.release-range/out/${{ steps.name.outputs.name }}.md
+      path: |
+        ${{ github.workspace }}/.release-range/out/${{ steps.name.outputs.name }}.md
+        ${{ github.workspace }}/.release-range/out/${{ steps.name.outputs.name }}.review.md
       if-no-files-found: warn
       retention-days: 30
   - name: Upload the Evidence Bundle
@@ -130,20 +144,19 @@ The **Evidence Bundle** in `.release-range/bundle/` holds everything that change
 
 ## Output
 
-Write the finished report, in GitHub-flavoured Markdown and in the layout the report section below gives, to `.release-range/report.md` with the edit tool. The workflow publishes that file to the job summary and as an artifact. When the file is written, call `noop` with a one-line summary of the report, such as how many PRs it covers.
+Write the finished report, in GitHub-flavoured Markdown and in the layout the report section below gives, to `.release-range/report.md` with the edit tool. The workflow publishes that file to the job summary and as an artifact.
 
 Before writing the file, reread every line of the draft against every Writing section in this prompt and fix each line that breaks one.
 
-## Writing
+**Review.** When the file is written, your next action must be a `task` tool call to the `report-reviewer` agent. This step is mandatory and must not be skipped. Give it:
 
-The report's layout comes first: headings, bold labels, bullets and their punctuation stay exactly as the report section gives them. These rules shape the words inside that layout.
+- the report file `.release-range/report.md` and the report type `${{ github.event.inputs.report }}`,
+- the Evidence Bundle directory `.release-range/bundle/` and the head SHA from its README,
+- the change log path `.release-range/review.md`.
 
-- **Plain words:** use the everyday word a colleague would say: "use", "help", "many", "if".
-- **Active voice, actor named:** "the migration deletes expired tokens", "an administrator can now close a request". Write the passive only when the actor is unknown.
-- **Facts, not impressions:** state the mechanism, value or count: "PDF exports now include attachments", "the default session timeout is 30 minutes". A sentence that could stand unchanged in another project's report says nothing about this one; replace it with the fact or drop it.
-- **One idea per sentence:** when a sentence carries two points, split it in two.
-- **End each sentence on its point:** give a consequence its own sentence with its own verb: "The PDF export uses a new library. Tables in attachments now render."
-- **Lead with the content:** start each sentence with its subject; write "to" for purpose and "because" for reason.
+The reviewer edits the report in place and writes the change log. When it returns, call `noop` with a one-line summary: how many PRs the report covers and how many changes the review made.
+
+{{#runtime-import .github/release-range-reports/writing.md}}
 
 {{#if github.event.inputs.report == 'test-plan'}}
 {{#runtime-import .github/release-range-reports/test-plan.md}}
@@ -158,3 +171,5 @@ The report's layout comes first: headings, bold labels, bullets and their punctu
 {{#if github.event.inputs.report == 'release-notes'}}
 {{#runtime-import .github/release-range-reports/release-notes.md}}
 {{/if}}
+
+{{#runtime-import .github/release-range-reports/review.md}}
