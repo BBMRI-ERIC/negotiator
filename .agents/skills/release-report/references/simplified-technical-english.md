@@ -1,6 +1,6 @@
 ## Writing: Simplified Technical English
 
-This report follows the writing rules of ASD-STE100 Simplified Technical English (STE). They add to the Writing rules above, and the report's layout still comes first. Technical names (keys, env vars, file paths, UI labels in bold or code font) count as one word and keep their exact spelling.
+This report follows the writing rules of ASD-STE100 Simplified Technical English (STE). They add to the rules in `writing.md`, and the report's layout still comes first. Technical names (keys, env vars, file paths, UI labels in bold or code font) count as one word and keep their exact spelling.
 
 **Instructions**, every action the reader does:
 

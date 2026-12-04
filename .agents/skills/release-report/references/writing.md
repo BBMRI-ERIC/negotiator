@@ -1,6 +1,6 @@
 ## Writing
 
-The report's layout comes first: headings, bold labels, bullets and their punctuation stay exactly as the report section gives them. These rules shape the words inside that layout.
+The report's layout comes first: headings, bold labels, bullets and their punctuation stay exactly as the report's reference file gives them. These rules shape the words inside that layout.
 
 - **Plain words:** use the everyday word a colleague would say: "use", "help", "many", "if".
 - **Active voice, actor named:** "the migration deletes expired tokens", "an administrator can now close a request". Write the passive only when the actor is unknown.
