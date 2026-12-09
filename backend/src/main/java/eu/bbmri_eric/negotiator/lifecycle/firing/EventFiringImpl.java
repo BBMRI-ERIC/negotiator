@@ -1,5 +1,6 @@
 package eu.bbmri_eric.negotiator.lifecycle.firing;
 
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleRef;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.lifecycle.evaluation.EvaluationOutcome;
 import eu.bbmri_eric.negotiator.lifecycle.evaluation.TransitionEvaluator;

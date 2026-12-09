@@ -3,7 +3,6 @@ package eu.bbmri_eric.negotiator.lifecycle;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import eu.bbmri_eric.negotiator.lifecycle.firing.EventFiring;
-import eu.bbmri_eric.negotiator.lifecycle.firing.LifecycleRef;
 import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext;
 import eu.bbmri_eric.negotiator.util.IntegrationTest;
 import java.util.Set;

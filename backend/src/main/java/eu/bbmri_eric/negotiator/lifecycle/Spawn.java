@@ -28,8 +28,8 @@ public interface Spawn {
    *
    * @throws eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException if no Negotiation
    *     has this id
-   * @throws eu.bbmri_eric.negotiator.lifecycle.definition.DefinitionResolutionException if a
-   *     Resource needs a pin and no Definition Version can be resolved for it
+   * @throws LifecycleConfigurationException if a Resource needs a pin and no Definition Version can
+   *     be resolved for it
    */
   Started startResourceLifecycles(String negotiationId);
 

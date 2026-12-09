@@ -1,4 +1,4 @@
-package eu.bbmri_eric.negotiator.lifecycle.firing;
+package eu.bbmri_eric.negotiator.lifecycle;
 
 /**
  * A Resource Lifecycle was asked to move before it started: its link carries no Definition Version
@@ -14,7 +14,7 @@ package eu.bbmri_eric.negotiator.lifecycle.firing;
  */
 public class UnstartedLifecycleException extends RuntimeException {
 
-  UnstartedLifecycleException(String message) {
+  public UnstartedLifecycleException(String message) {
     super(message);
   }
 }

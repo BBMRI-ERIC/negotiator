@@ -1,4 +1,4 @@
-package eu.bbmri_eric.negotiator.lifecycle.firing;
+package eu.bbmri_eric.negotiator.lifecycle;
 
 import lombok.NonNull;
 

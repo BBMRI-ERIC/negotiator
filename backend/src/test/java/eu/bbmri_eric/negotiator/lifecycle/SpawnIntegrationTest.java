@@ -6,7 +6,6 @@ import static org.awaitility.Awaitility.await;
 
 import eu.bbmri_eric.negotiator.lifecycle.definition.DefinitionResolutionException;
 import eu.bbmri_eric.negotiator.lifecycle.firing.EventFiring;
-import eu.bbmri_eric.negotiator.lifecycle.firing.LifecycleRef;
 import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.ResourceStateChangeEvent;
 import eu.bbmri_eric.negotiator.util.IntegrationTest;

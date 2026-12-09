@@ -1,8 +1,8 @@
 package eu.bbmri_eric.negotiator.lifecycle.evaluation;
 
+import eu.bbmri_eric.negotiator.lifecycle.FailureCategory;
 import eu.bbmri_eric.negotiator.lifecycle.graph.ActionStep;
 import eu.bbmri_eric.negotiator.lifecycle.graph.CompiledTransition;
-import eu.bbmri_eric.negotiator.lifecycle.graph.FailureCategory;
 import java.util.List;
 import java.util.Map;
 import lombok.NonNull;

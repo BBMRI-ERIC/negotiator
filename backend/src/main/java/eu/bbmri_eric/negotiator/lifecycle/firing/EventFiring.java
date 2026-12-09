@@ -1,5 +1,7 @@
 package eu.bbmri_eric.negotiator.lifecycle.firing;
 
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleRef;
+import eu.bbmri_eric.negotiator.lifecycle.UnstartedLifecycleException;
 import eu.bbmri_eric.negotiator.lifecycle.evaluation.EvaluationOutcome;
 import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext;
 import java.util.Set;
@@ -15,6 +17,9 @@ import java.util.Set;
  * <p>{@link #possibleEvents} is a dry run of {@link #fire} over the Events out of the current
  * State, against a context built by the same code. That keeps the listing and the gate in
  * agreement.
+ *
+ * <p>Code outside the Lifecycle reaches this through {@code LifecycleEvents}, which fires as the
+ * signed-in person. Code inside the Lifecycle that fires as the system calls this directly.
  *
  * <p>No controller calls Event Firing. Requests go through the Spring Statemachine path. Whoever
  * routes them here must also carry what the old Negotiation path does around the move: it creates a

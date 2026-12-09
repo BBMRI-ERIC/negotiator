@@ -1,10 +1,10 @@
-package eu.bbmri_eric.negotiator.lifecycle.graph;
+package eu.bbmri_eric.negotiator.lifecycle;
 
 /**
  * Why a move was refused, in the order the Evaluation Pipeline checks. The cheapest and most common
  * refusal comes first, and the category a caller sees does not depend on where a Guard is wired.
  *
- * <p>The HTTP layer maps a category to a status, so this package stays free of web concerns.
+ * <p>The HTTP layer maps a category to a status, so the Lifecycle stays free of web concerns.
  */
 public enum FailureCategory {
 

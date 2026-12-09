@@ -6,8 +6,9 @@ import lombok.NonNull;
 /**
  * What one step of the Evaluation Pipeline answers: it passed, or it failed and why.
  *
- * <p>A verdict carries no {@link FailureCategory}. The stage that ran the step assigns it, so a
- * Guard cannot report an authorization failure however it is written.
+ * <p>A verdict carries no {@link eu.bbmri_eric.negotiator.lifecycle.FailureCategory}. The stage
+ * that ran the step assigns it, so a Guard cannot report an authorization failure however it is
+ * written.
  *
  * @param reasonCode a stable machine-readable key a caller can branch on or translate. Empty on a
  *     pass.

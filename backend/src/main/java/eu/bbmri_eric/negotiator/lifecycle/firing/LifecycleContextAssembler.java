@@ -2,6 +2,8 @@ package eu.bbmri_eric.negotiator.lifecycle.firing;
 
 import eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException;
 import eu.bbmri_eric.negotiator.governance.resource.Resource;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleRef;
+import eu.bbmri_eric.negotiator.lifecycle.UnstartedLifecycleException;
 import eu.bbmri_eric.negotiator.lifecycle.definition.LifecycleDefinitions;
 import eu.bbmri_eric.negotiator.lifecycle.graph.CompiledGraph;
 import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext;

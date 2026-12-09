@@ -95,14 +95,23 @@ class EvaluatorPurityGuardTest {
    *       so nothing from Lombok reaches the runtime classpath. The exception is {@code
    *       lombok.extern}, which generates code that names a runtime logger. Graph types do not log,
    *       but no rule here would stop it.
+   *   <li>{@code LifecycleConfigurationException}, one class of the Lifecycle's base package and
+   *       not the package: {@code InvalidGraphException} extends it, so code outside the Lifecycle
+   *       can catch a broken configuration without naming the graph package. It extends {@link
+   *       IllegalStateException} and imports nothing.
    * </ul>
    *
-   * <p>Add a third entry only if the import cannot reach a database, a container or a serializer,
+   * <p>An entry ending in a dot permits a package and everything below it. Any other entry permits
+   * exactly one class.
+   *
+   * <p>Add another entry only if the import cannot reach a database, a container or a serializer,
    * and a test can still build a Compiled Graph without anything else. {@code
    * org.springframework.lang.Nullable} fails this, because it is a runtime dependency, so optional
    * components are documented in javadoc instead.
    */
-  private static final List<String> IMPORTS_PERMITTED_IN_GRAPH = List.of("java.", "lombok.");
+  private static final List<String> IMPORTS_PERMITTED_IN_GRAPH =
+      List.of(
+          "java.", "lombok.", "eu.bbmri_eric.negotiator.lifecycle.LifecycleConfigurationException");
 
   @Test
   @DisplayName("neither package names anything that could reach a database")
@@ -173,11 +182,11 @@ class EvaluatorPurityGuardTest {
    * Lists what is permitted instead of what is forbidden, so it also stops what nobody thought of.
    * It overlaps the rules above on purpose.
    *
-   * @see #IMPORTS_PERMITTED_IN_GRAPH for why the list has exactly two entries
+   * @see #IMPORTS_PERMITTED_IN_GRAPH for why each entry is on the list
    */
   @Test
-  @DisplayName("the graph package imports nothing but the JDK and Lombok")
-  void theGraphPackage_importsNothingButTheJdkAndLombok() {
+  @DisplayName("the graph package imports nothing but the JDK, Lombok and its listed exception")
+  void theGraphPackage_importsOnlyWhatItsAllowlistPermits() {
     List<Violation> violations =
         scan(graphSource(), EvaluatorPurityGuardTest::isAnImportTheGraphMayNotHave);
 
@@ -186,14 +195,15 @@ class EvaluatorPurityGuardTest {
         report(
             violations,
             """
-            The graph package's dependencies are an allowlist: java. and lombok., and nothing else.
+            The graph package's dependencies are an allowlist: java., lombok. and one exception
+            class of the Lifecycle's base package.
 
             This list is everything the graph package may depend on, so a dependency nobody thought
             to forbid is still forbidden. Only this rule catches Jackson, a Spring annotation or
             anything under common/.
 
-            To widen it, write down the reason next to the two existing entries, in the same form
-            as theirs."""));
+            To widen it, write down the reason next to the existing entries, in the same form as
+            theirs."""));
   }
 
   /**
@@ -246,7 +256,18 @@ class EvaluatorPurityGuardTest {
         isAnImportTheGraphMayNotHave("import com.fasterxml.jackson.databind.*;"),
         "a wildcard import names a whole package, and was the cheapest way past this rule");
 
+    assertTrue(
+        isAnImportTheGraphMayNotHave("import eu.bbmri_eric.negotiator.lifecycle.LifecycleRef;"),
+        "the Lifecycle's base package is permitted one class at a time, not as a package");
+    assertTrue(
+        isAnImportTheGraphMayNotHave(
+            "import eu.bbmri_eric.negotiator.lifecycle.LifecycleConfigurationExceptions;"),
+        "a class entry permits that class, not every name that starts with it");
+
     assertFalse(isAnImportTheGraphMayNotHave("import java.util.List;"));
+    assertFalse(
+        isAnImportTheGraphMayNotHave(
+            "import eu.bbmri_eric.negotiator.lifecycle.LifecycleConfigurationException;"));
     assertFalse(isAnImportTheGraphMayNotHave("import lombok.NonNull;"));
     assertFalse(isAnImportTheGraphMayNotHave("import java.util.*;"));
     assertFalse(isAnImportTheGraphMayNotHave("import static java.util.Map.entry;"));
@@ -301,7 +322,12 @@ class EvaluatorPurityGuardTest {
   private static boolean isAnImportTheGraphMayNotHave(String line) {
     Matcher imported = IMPORT_STATEMENT.matcher(line);
     return imported.find()
-        && IMPORTS_PERMITTED_IN_GRAPH.stream().noneMatch(imported.group(1)::startsWith);
+        && IMPORTS_PERMITTED_IN_GRAPH.stream()
+            .noneMatch(permitted -> isPermittedBy(permitted, imported.group(1)));
+  }
+
+  private static boolean isPermittedBy(String permitted, String imported) {
+    return permitted.endsWith(".") ? imported.startsWith(permitted) : imported.equals(permitted);
   }
 
   private static Predicate<Path> anySource() {

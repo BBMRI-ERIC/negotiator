@@ -7,9 +7,9 @@ package eu.bbmri_eric.negotiator.lifecycle;
  * no read path outside the Lifecycle traverses into a Definition Version's graph.
  *
  * <p>A State name the version does not declare is a broken configuration, not a refusal, so the
- * lookups by name throw an {@link IllegalStateException} ({@code InvalidGraphException}) rather
- * than return an absence. Definition Resolution that cannot name exactly one version throws {@code
- * DefinitionResolutionException}. Neither is mapped to a status, so a caller answers 500.
+ * lookups by name throw a {@link LifecycleConfigurationException} rather than return an absence.
+ * Definition Resolution that cannot name exactly one version throws one too. It is an {@link
+ * IllegalStateException}, so a caller answers 500.
  */
 public interface LifecycleReferences {
 
@@ -30,7 +30,7 @@ public interface LifecycleReferences {
    * The row id of the State named {@code stateName} in one Definition Version, typically a
    * Definition Version Pin.
    *
-   * @throws IllegalStateException if that version declares no State of that name
+   * @throws LifecycleConfigurationException if that version declares no State of that name
    */
   long stateId(long definitionVersionId, String stateName);
 
@@ -38,7 +38,7 @@ public interface LifecycleReferences {
    * The name and label of the State with this row id, as they are now, so editing a label changes
    * past timeline text.
    *
-   * @throws IllegalStateException if no State has this id
+   * @throws LifecycleConfigurationException if no State has this id
    */
   NamedState state(long stateId);
 
