@@ -35,13 +35,14 @@ public interface EventFiring {
    * carries the category and reason code.
    *
    * <p>A refusal is a return value, not an exception, so each caller maps the category to its own
-   * HTTP status. Exceptions mean the data is unusable: an Unstarted Lifecycle, or a graph that
-   * cannot compile.
+   * HTTP status. Exceptions mean the data cannot be judged: an Unstarted Lifecycle, broken rows, or
+   * a graph that cannot compile.
    *
-   * @throws UnstartedLifecycleException if the Lifecycle carries no Definition Version Pin or no
-   *     State, so there is nothing to judge the move against. At Negotiation scope only the
-   *     Negotiation's own pin and State count. A sibling Resource that has not started is judged
-   *     unfinished, not refused.
+   * @throws UnstartedLifecycleException if the Resource's link carries no Definition Version Pin,
+   *     so there is no graph to judge the move against. At Negotiation scope a sibling Resource
+   *     with no pin is judged unfinished, not refused.
+   * @throws IllegalStateException if the rows are broken: a pinned link in no State, or a
+   *     Negotiation in no State. At Negotiation scope this covers every sibling Resource too.
    * @throws eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException if the ids name no
    *     Negotiation, or no Resource of it
    * @throws eu.bbmri_eric.negotiator.lifecycle.graph.InvalidGraphException if the pinned Definition
@@ -58,8 +59,8 @@ public interface EventFiring {
    * <p>An empty set means nothing is available, such as in a terminal State. Every failure to
    * answer throws instead.
    *
-   * @throws UnstartedLifecycleException if the Lifecycle carries no Definition Version Pin or no
-   *     State
+   * @throws UnstartedLifecycleException if the Resource's link carries no Definition Version Pin
+   * @throws IllegalStateException if a pinned link or a Negotiation is in no State
    * @throws eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException if the ids name no
    *     Negotiation, or no Resource of it
    * @throws eu.bbmri_eric.negotiator.lifecycle.graph.InvalidGraphException if the pinned Definition

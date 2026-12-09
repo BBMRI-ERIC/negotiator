@@ -117,9 +117,9 @@ public record EvaluationContext(
    * to know it: whether it has finished.
    *
    * <p>Two Resources of one Negotiation may run different Definition Versions, so only the version
-   * pinned to a Resource can say whether its State is terminal. A Resource with no pin or no State
-   * has no version to ask, and has not finished. The interface is sealed, so a rule that switches
-   * over it must handle a Resource that has not started.
+   * pinned to a Resource can say whether its State is terminal. A Resource with no pin has no
+   * version to ask, and has not finished. The interface is sealed, so a rule that switches over it
+   * must handle a Resource that has not started.
    */
   public sealed interface SiblingResource {
 
@@ -144,9 +144,8 @@ public record EvaluationContext(
     }
 
     /**
-     * A Resource whose Lifecycle has not started: it has no Definition Version Pin, or no State. A
-     * State an Override wrote onto an unpinned link is not a position in any graph, so it is not
-     * carried.
+     * A Resource whose Lifecycle has not started: its link has no Definition Version Pin. A State
+     * name an old unpinned row still holds is not a position in any graph, so it is not carried.
      */
     record Unstarted(long resourceId) implements SiblingResource {
 

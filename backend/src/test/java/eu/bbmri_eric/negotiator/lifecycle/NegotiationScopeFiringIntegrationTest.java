@@ -159,12 +159,30 @@ class NegotiationScopeFiringIntegrationTest {
   }
 
   @Test
-  @DisplayName("a Resource with no State does not stop the Negotiation's other Events")
-  void fire_whenAResourceIsInNoState_stillMovesTheNegotiation() {
+  @DisplayName("a Resource whose Lifecycle has not started does not stop the Negotiation's Events")
+  void fire_whenAResourceHasNotStarted_stillMovesTheNegotiation() {
     pinTheNegotiationTo(writeTheNegotiationFlow());
+    unpinTheResource();
     putTheResourceIn(null);
 
     assertThat(firing.fire(subject(), PAUSE, admin()).permitted()).isTrue();
+  }
+
+  /**
+   * A pinned link always holds a State, so one without is broken data. Counting it as unfinished
+   * would hold the Negotiation open for ever without anyone noticing; failing makes it visible.
+   */
+  @Test
+  @DisplayName("a pinned Resource in no State fails the Negotiation-scope evaluation")
+  void fire_whenAPinnedResourceIsInNoState_isBrokenData() {
+    pinTheNegotiationTo(writeTheNegotiationFlow());
+    pinTheResourceTo(writeTheResourceFlow());
+    putTheResourceIn(null);
+
+    assertThatThrownBy(() -> firing.fire(subject(), CONCLUDE, EvaluationContext.Caller.system()))
+        .isExactlyInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("in no State");
+    assertThat(currentState()).isEqualTo(IN_PROGRESS);
   }
 
   // ---------------------------------------------------------------- Refusals
@@ -217,6 +235,18 @@ class NegotiationScopeFiringIntegrationTest {
     assertThatThrownBy(
             () -> firing.possibleEvents(LifecycleRef.negotiation("no-such-negotiation"), admin()))
         .isInstanceOf(EntityNotFoundException.class);
+  }
+
+  @Test
+  @DisplayName("a Negotiation in no State is broken data, not an Unstarted Lifecycle")
+  void fire_whenTheNegotiationIsInNoState_isBrokenData() {
+    pinTheNegotiationTo(writeTheNegotiationFlow());
+    jdbc.update("update negotiation set current_state = null where id = ?", NEGOTIATION);
+
+    assertThatThrownBy(() -> firing.possibleEvents(subject(), admin()))
+        .isExactlyInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("in no State")
+        .hasMessageContaining(NEGOTIATION);
   }
 
   // ---------------------------------------------------------------- Fixtures

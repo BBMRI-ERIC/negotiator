@@ -65,9 +65,12 @@ class LifecycleContextAssembler {
    * Every Resource of the Negotiation, each paired with the graph of its own pin. The graphs are
    * resolved in one call, since several Resources usually share a version.
    *
-   * <p>A Resource with no pin or no State is carried as not started rather than left out or
-   * refused. Before Spawn none of them has started, and the Negotiation must still move. Leaving
-   * them out would let {@code TERMINAL_AGGREGATION} conclude without them.
+   * <p>A Resource with no pin is carried as not started rather than left out or refused. Before
+   * Spawn none of them has started, and the Negotiation must still move. Leaving them out would let
+   * {@code TERMINAL_AGGREGATION} conclude without them.
+   *
+   * <p>A pinned Resource with no State is broken data and fails the whole evaluation: counted as
+   * unfinished, it would hold the Negotiation open for ever without anyone noticing.
    */
   private List<EvaluationContext.SiblingResource> siblingsOf(Negotiation negotiation) {
     Set<Long> pins =
@@ -85,10 +88,10 @@ class LifecycleContextAssembler {
   private static EvaluationContext.SiblingResource siblingOf(
       Negotiation negotiation, Resource resource, Map<Long, CompiledGraph> graphs) {
     Long pin = negotiation.getLifecycleDefinitionIdForResource(resource.getSourceId());
-    String state = negotiation.getCurrentStateForResource(resource.getSourceId());
-    if (pin == null || state == null) {
+    if (pin == null) {
       return new EvaluationContext.SiblingResource.Unstarted(resource.getId());
     }
+    String state = stateOfPinnedLink(negotiation, resource.getSourceId());
     return new EvaluationContext.SiblingResource.Started(resource.getId(), state, graphs.get(pin));
   }
 
@@ -132,11 +135,14 @@ class LifecycleContextAssembler {
     return pin;
   }
 
-  /** The State a Negotiation-scope move starts from, refused when the row records none. */
+  /**
+   * The State a Negotiation-scope move starts from. A Negotiation takes its first State right after
+   * its pin, so one in no State is broken data, not an Unstarted Lifecycle.
+   */
   private static String stateOf(Negotiation negotiation) {
     String state = negotiation.getCurrentState();
     if (state == null) {
-      throw new UnstartedLifecycleException(
+      throw new IllegalStateException(
           "Negotiation %s is in no State, so no move has anywhere to start from."
               .formatted(negotiation.getId()));
     }
@@ -171,7 +177,7 @@ class LifecycleContextAssembler {
   }
 
   /**
-   * The parent Negotiation's own State, refused when it has none.
+   * The parent Negotiation's own State. One in no State is broken data, as in {@link #stateOf}.
    *
    * <p>The column is nullable, and without this check a null would surface as a bare {@code
    * NullPointerException} from the context factory. Guards read this State, so a default would
@@ -180,7 +186,7 @@ class LifecycleContextAssembler {
   private static String parentStateOf(Negotiation negotiation) {
     String parentState = negotiation.getCurrentState();
     if (parentState == null) {
-      throw new UnstartedLifecycleException(
+      throw new IllegalStateException(
           ("Negotiation %s is in no State, so a move of one of its Resources cannot be judged: a"
                   + " Resource-scope evaluation is gated partly on where its parent Negotiation"
                   + " has got to.")
@@ -189,17 +195,25 @@ class LifecycleContextAssembler {
     return parentState;
   }
 
-  /** The State the move starts from, refused when the link row records none. */
+  /** The State the move starts from. The caller has already found the link pinned. */
   private static String currentStateOf(
       Negotiation negotiation, LifecycleRef.ResourceLifecycle lifecycle) {
-    String currentState = negotiation.getCurrentStateForResource(lifecycle.resourceId());
-    if (currentState == null) {
-      throw new UnstartedLifecycleException(
-          ("Resource %s of Negotiation %s is in no State, so no move has anywhere to start from."
-                  + " Its Lifecycle has not been spawned.")
-              .formatted(lifecycle.resourceId(), lifecycle.negotiationId()));
+    return stateOfPinnedLink(negotiation, lifecycle.resourceId());
+  }
+
+  /**
+   * The State of a link that carries a Definition Version Pin. The pin and the first State are
+   * written together, so a pinned link in no State is broken data, not an Unstarted Lifecycle.
+   */
+  private static String stateOfPinnedLink(Negotiation negotiation, String resourceId) {
+    String state = negotiation.getCurrentStateForResource(resourceId);
+    if (state == null) {
+      throw new IllegalStateException(
+          ("Resource %s of Negotiation %s carries a Definition Version Pin but is in no State."
+                  + " The pin and the first State are written together, so the row is broken.")
+              .formatted(resourceId, negotiation.getId()));
     }
-    return currentState;
+    return state;
   }
 
   /**

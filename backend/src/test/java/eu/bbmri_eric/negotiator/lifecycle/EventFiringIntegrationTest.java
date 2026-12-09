@@ -404,19 +404,35 @@ class EventFiringIntegrationTest {
         .hasMessageContaining(RESOURCE);
   }
 
+  /**
+   * Spawn writes the pin and the first State together, so a pinned link with no State is broken
+   * data, not a Lifecycle that has yet to start. It fails as a server fault rather than taking the
+   * Unstarted Lifecycle's 404 or empty listing.
+   */
   @Test
-  @DisplayName("a Resource in no State is refused by name")
-  void fire_whenTheResourceIsInNoState_isRefusedByName() {
+  @DisplayName("a pinned Resource in no State is broken data, not an Unstarted Lifecycle")
+  void fire_whenAPinnedResourceIsInNoState_isBrokenData() {
     pinTheResourceTo(writeTheResourceFlow());
-    jdbc.update(
-        "update negotiation_resource_link set current_state = null"
-            + " where negotiation_id = ? and resource_id = ?",
-        NEGOTIATION,
-        RESOURCE_ROW_ID);
+    putTheResourceIn(null);
 
     assertThatThrownBy(() -> firing.possibleEvents(subject(), admin()))
-        .isInstanceOf(UnstartedLifecycleException.class)
-        .hasMessageContaining("in no State");
+        .isExactlyInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("in no State")
+        .hasMessageContaining(RESOURCE);
+    assertThatThrownBy(() -> firing.fire(subject(), CONTACT, admin()))
+        .isExactlyInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  @DisplayName("a Resource whose Negotiation is in no State is broken data")
+  void fire_whenTheParentNegotiationIsInNoState_isBrokenData() {
+    pinTheResourceTo(writeTheResourceFlow());
+    jdbc.update("update negotiation set current_state = null where id = ?", NEGOTIATION);
+
+    assertThatThrownBy(() -> firing.possibleEvents(subject(), admin()))
+        .isExactlyInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("in no State")
+        .hasMessageContaining(NEGOTIATION);
   }
 
   @Test
