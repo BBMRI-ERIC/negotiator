@@ -50,6 +50,12 @@ class LifecycleEventsImpl implements LifecycleEvents {
     return firing.possibleEventsIfRequirementsMet(lifecycle, signedInPerson());
   }
 
+  /** Reads no person: the Override judges nothing. */
+  @Override
+  public void override(LifecycleRef.ResourceLifecycle lifecycle, String toState) {
+    firing.override(lifecycle, toState);
+  }
+
   /**
    * The person id comes first: it throws {@code AuthenticationCredentialsNotFoundException} when no
    * person is signed in, before the roles are read from an authentication that may be absent.

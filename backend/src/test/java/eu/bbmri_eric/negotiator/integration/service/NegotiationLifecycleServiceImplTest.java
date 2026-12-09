@@ -341,6 +341,7 @@ public class NegotiationLifecycleServiceImplTest {
 
   @Test
   @Transactional
+  @WithMockNegotiatorUser(authorities = "ROLE_ADMIN", id = 109L)
   void sendEventForResource_notApprovedNegotiation_throwsEntityNotFoundException()
       throws IOException {
     NegotiationDTO negotiationDTO = saveNegotiation();
@@ -548,6 +549,7 @@ public class NegotiationLifecycleServiceImplTest {
 
   @Test
   @Transactional
+  @WithMockNegotiatorUser(authorities = "ROLE_ADMIN", id = 109L)
   void getPossibleEventsForResource_nonApprovedNegotiation_returnsEmptySet() throws IOException {
     NegotiationDTO negotiationDTO = saveNegotiation();
     assertEquals(

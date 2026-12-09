@@ -4,14 +4,16 @@ import java.util.Set;
 import org.springframework.lang.Nullable;
 
 /**
- * Event Firing for code outside the Lifecycle, on behalf of the person making the current request.
+ * Event Firing for code outside the Lifecycle, on behalf of the person making the current request,
+ * and the Override, which writes a Resource State with no judgement.
  *
  * <p>A caller names the Lifecycle by the ids it already holds and the Event by its name. Everything
  * else is read here: the Definition Version Pin, the current State, the creator and the
  * representatives, and who is asking. The person is the one signed in, with the granted authorities
  * on their token, so no caller assembles who is firing and no caller can fire as the system.
  *
- * <p>Every method answers the same way when it cannot judge the Lifecycle at all:
+ * <p>Every method but {@link #override} answers the same way when it cannot judge the Lifecycle at
+ * all:
  *
  * <ul>
  *   <li>{@link UnstartedLifecycleException} when the Resource's link carries no Definition Version
@@ -26,6 +28,10 @@ import org.springframework.lang.Nullable;
  *   <li>{@code AuthenticationCredentialsNotFoundException} when no person is signed in. It is
  *       thrown before anything is read.
  * </ul>
+ *
+ * <p>The two listings may be called inside a caller's transaction: an Unstarted Lifecycle or an
+ * unknown id thrown from them leaves that transaction able to commit, so a caller can answer either
+ * with an empty listing.
  */
 public interface LifecycleEvents {
 
@@ -72,4 +78,29 @@ public interface LifecycleEvents {
    * worth showing only for an Event in this set. Writes nothing and runs no Action.
    */
   Set<String> possibleEventsIfRequirementsMet(LifecycleRef lifecycle);
+
+  /**
+   * Overrides a Resource's State: writes {@code toState} onto the link with one Lifecycle Record,
+   * through the same commit Event Firing uses, and publishes one state change named {@code
+   * OVERRIDE}, from the State the link held (null if none) to {@code toState}.
+   *
+   * <p>No stage of the Evaluation Pipeline runs: no Transition lookup, no Required Authority, no
+   * Information Requirement, no Guard, and no Action. Who may override is the caller's to decide,
+   * before calling. No one need be signed in.
+   *
+   * <p>It must join the caller's transaction and refuses to run without one, so the state change
+   * reaches after-commit listeners, such as Feedback, only once the caller commits, and a caller
+   * that throws later undoes the write.
+   *
+   * @param toState the name of a State in the link's pinned Definition Version
+   * @throws org.springframework.transaction.IllegalTransactionStateException if no transaction is
+   *     active. Thrown before anything is read.
+   * @throws IllegalStateException if the link carries no Definition Version Pin: a link holds a
+   *     State only once its Lifecycle has started, so the caller must refuse such an Override first
+   * @throws LifecycleConfigurationException if the pinned Definition Version declares no State
+   *     named {@code toState}
+   * @throws eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException if the ids name no
+   *     Negotiation
+   */
+  void override(LifecycleRef.ResourceLifecycle lifecycle, String toState);
 }

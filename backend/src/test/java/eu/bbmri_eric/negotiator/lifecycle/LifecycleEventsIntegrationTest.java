@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationStateChangeEvent;
+import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.ResourceStateChangeEvent;
 import eu.bbmri_eric.negotiator.util.IntegrationTest;
 import eu.bbmri_eric.negotiator.util.WithMockNegotiatorUser;
 import java.util.List;
@@ -16,6 +17,9 @@ import org.springframework.security.authentication.AuthenticationCredentialsNotF
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The contract of {@link LifecycleEvents}, the Lifecycle's offer of Event Firing to other modules,
@@ -52,6 +56,7 @@ class LifecycleEventsIntegrationTest {
   @Autowired LifecycleEvents lifecycleEvents;
   @Autowired JdbcTemplate jdbc;
   @Autowired ApplicationEvents events;
+  @Autowired PlatformTransactionManager transactionManager;
 
   // ---------------------------------------------------------------- Negotiation scope
 
@@ -164,6 +169,63 @@ class LifecycleEventsIntegrationTest {
         .containsExactlyInAnyOrder("CONTACT", "MARK_AS_UNREACHABLE");
   }
 
+  // ---------------------------------------------------------------- Override
+
+  @Test
+  @DisplayName(
+      "an Override writes the State and its Record and announces OVERRIDE, judging nothing")
+  void override_insideATransaction_writesTheStateAndAnnouncesIt() {
+    int recordsBefore = resourceRecords();
+
+    inATransaction(
+        () -> lifecycleEvents.override(theResourceLifecycle(), "RESOURCE_MADE_AVAILABLE"));
+
+    assertThat(resourceState())
+        .as("no Transition leads there from SUBMITTED, and no one is signed in: no gate runs")
+        .isEqualTo("RESOURCE_MADE_AVAILABLE");
+    assertThat(resourceRecords()).isEqualTo(recordsBefore + 1);
+    assertThat(events.stream(ResourceStateChangeEvent.class))
+        .singleElement()
+        .satisfies(
+            change -> {
+              assertThat(change.getNegotiationId()).isEqualTo(NEGOTIATION);
+              assertThat(change.getResourceId()).isEqualTo(RESOURCE);
+              assertThat(change.getFromState()).isEqualTo("SUBMITTED");
+              assertThat(change.getToState()).isEqualTo("RESOURCE_MADE_AVAILABLE");
+              assertThat(change.getEvent()).isEqualTo("OVERRIDE");
+            });
+  }
+
+  @Test
+  @DisplayName("an Override outside a transaction is refused before anything is written")
+  void override_outsideATransaction_isRefused() {
+    assertThatThrownBy(
+            () -> lifecycleEvents.override(theResourceLifecycle(), "RESOURCE_MADE_AVAILABLE"))
+        .isInstanceOf(IllegalTransactionStateException.class);
+    assertThat(resourceState()).isEqualTo("SUBMITTED");
+    assertThat(events.stream(ResourceStateChangeEvent.class)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("an Override onto a link with no pin is broken data, and nothing is announced")
+  void override_onALinkWithNoPin_isAnIllegalState() {
+    jdbc.update(
+        "update negotiation_resource_link set lifecycle_definition_id = null"
+            + " where negotiation_id = ? and resource_id = ?",
+        NEGOTIATION,
+        RESOURCE_ROW_ID);
+
+    assertThatThrownBy(
+            () ->
+                inATransaction(
+                    () ->
+                        lifecycleEvents.override(
+                            theResourceLifecycle(), "RESOURCE_MADE_AVAILABLE")))
+        .isInstanceOf(IllegalStateException.class);
+    assertThat(resourceState()).isEqualTo("SUBMITTED");
+    assertThat(events.stream(ResourceStateChangeEvent.class)).isEmpty();
+  }
+
   // ---------------------------------------------------------------- What cannot be judged
 
   @Test
@@ -182,6 +244,25 @@ class LifecycleEventsIntegrationTest {
         .isInstanceOf(UnstartedLifecycleException.class);
     assertThatThrownBy(() -> lifecycleEvents.possibleEventsIfRequirementsMet(theResource()))
         .isInstanceOf(UnstartedLifecycleException.class);
+  }
+
+  @Test
+  @WithMockNegotiatorUser(id = ADMIN, authorities = "ROLE_ADMIN")
+  @DisplayName("a caller may answer an Unstarted listing and still commit its own transaction")
+  void anUnstartedListing_leavesTheCallersTransactionCommittable() {
+    jdbc.update(
+        "update negotiation_resource_link set lifecycle_definition_id = null"
+            + " where negotiation_id = ? and resource_id = ?",
+        NEGOTIATION,
+        RESOURCE_ROW_ID);
+
+    inATransaction(
+        () -> {
+          assertThatThrownBy(() -> lifecycleEvents.possibleEvents(theResource()))
+              .isInstanceOf(UnstartedLifecycleException.class);
+          assertThatThrownBy(() -> lifecycleEvents.possibleEventsIfRequirementsMet(theResource()))
+              .isInstanceOf(UnstartedLifecycleException.class);
+        });
   }
 
   @Test
@@ -251,6 +332,21 @@ class LifecycleEventsIntegrationTest {
 
   private static LifecycleRef theResource() {
     return LifecycleRef.resource(NEGOTIATION, RESOURCE);
+  }
+
+  private static LifecycleRef.ResourceLifecycle theResourceLifecycle() {
+    return new LifecycleRef.ResourceLifecycle(NEGOTIATION, RESOURCE);
+  }
+
+  private void inATransaction(Runnable work) {
+    new TransactionTemplate(transactionManager).executeWithoutResult(status -> work.run());
+  }
+
+  private int resourceRecords() {
+    return jdbc.queryForObject(
+        "select count(*) from negotiation_resource_lifecycle_record where negotiation_id = ?",
+        Integer.class,
+        NEGOTIATION);
   }
 
   private String resourceState() {

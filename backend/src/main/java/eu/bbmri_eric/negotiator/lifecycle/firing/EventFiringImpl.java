@@ -1,7 +1,10 @@
 package eu.bbmri_eric.negotiator.lifecycle.firing;
 
+import eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleRef;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
+import eu.bbmri_eric.negotiator.lifecycle.UnstartedLifecycleException;
+import eu.bbmri_eric.negotiator.lifecycle.WellKnownResourceEvents;
 import eu.bbmri_eric.negotiator.lifecycle.evaluation.EvaluationOutcome;
 import eu.bbmri_eric.negotiator.lifecycle.evaluation.TransitionEvaluator;
 import eu.bbmri_eric.negotiator.lifecycle.graph.ActionContext;
@@ -17,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -24,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
  * it is permitted.
  *
  * <p>This is the only writer in the Lifecycle packages. The Transition Evaluator reports the Action
- * chain and this class runs it.
+ * chain and this class runs it. An Override writes through the same code, unjudged.
  *
  * <p>The methods are public because Spring's transaction proxy silently ignores package-private
  * methods.
@@ -73,17 +77,24 @@ class EventFiringImpl implements EventFiring {
   /**
    * Read-only, so Hibernate does not flush a dirtied entity. The Transition Evaluator only reports
    * Actions, so the dry run runs none.
+   *
+   * <p>An Unstarted Lifecycle or an unknown id does not mark an enclosing transaction
+   * rollback-only: a caller may answer either with an empty listing and carry on.
    */
   @Override
-  @Transactional(readOnly = true)
+  @Transactional(
+      readOnly = true,
+      noRollbackFor = {UnstartedLifecycleException.class, EntityNotFoundException.class})
   public Set<String> possibleEvents(LifecycleRef lifecycle, EvaluationContext.Caller caller) {
     AssembledEvaluation assembled = assembler.assemble(lifecycle, caller);
     return evaluator.possibleEvents(assembled.graph(), assembled.context());
   }
 
-  /** Read-only for the same reason as {@link #possibleEvents}. */
+  /** Read-only, and lenient on rollback, for the same reasons as {@link #possibleEvents}. */
   @Override
-  @Transactional(readOnly = true)
+  @Transactional(
+      readOnly = true,
+      noRollbackFor = {UnstartedLifecycleException.class, EntityNotFoundException.class})
   public Set<String> possibleEventsIfRequirementsMet(
       LifecycleRef lifecycle, EvaluationContext.Caller caller) {
     AssembledEvaluation assembled = assembler.assemble(lifecycle, caller);
@@ -91,18 +102,29 @@ class EventFiringImpl implements EventFiring {
   }
 
   /**
+   * Writes an Override: the same write and the same publication as {@link #commit}, with the
+   * Evaluation Pipeline and the Actions left out. {@code MANDATORY}, so the state change is never
+   * published outside a transaction, where Feedback, an after-commit listener, would drop it.
+   */
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void override(LifecycleRef.ResourceLifecycle lifecycle, String toState) {
+    Negotiation negotiation =
+        negotiations
+            .findById(lifecycle.negotiationId())
+            .orElseThrow(() -> new EntityNotFoundException(lifecycle.negotiationId()));
+    String fromState = negotiation.getCurrentStateForResource(lifecycle.resourceId());
+    write(lifecycle, negotiation, toState);
+    publisher.publishEvent(
+        stateChangeOf(lifecycle, fromState, toState, WellKnownResourceEvents.OVERRIDE, null));
+  }
+
+  /**
    * Writes the new State and the Lifecycle Record, runs the Actions, then publishes the state
    * change, so an Action can read the State it reacts to and a failed Action publishes nothing.
    *
-   * <p>{@code Negotiation.setStateForResource} and {@code Negotiation.setCurrentState} each write
-   * the State and its Lifecycle Record in one call, so the rule that arriving at the initial State
-   * appends no record lives in one place.
-   *
-   * <p>The Lifecycle Record references the State reached in the Definition Version the Lifecycle is
-   * pinned to, the version this move was judged against.
-   *
-   * <p>Only this commit publishes a {@code ResourceStateChangeEvent}. Spawn, an Action, starts
-   * Resource Lifecycles without one.
+   * <p>Only this commit and {@link #override} publish a {@code ResourceStateChangeEvent}. Spawn, an
+   * Action, starts Resource Lifecycles without one.
    *
    * <p>The Negotiation and subject come from the assembled move, so the row written is the row the
    * Evaluation Pipeline judged.
@@ -113,20 +135,32 @@ class EventFiringImpl implements EventFiring {
       AssembledEvaluation assembled,
       @Nullable String postId) {
     CompiledTransition transition = permitted.transition();
-    Negotiation negotiation = assembled.negotiation();
 
-    switch (lifecycle) {
-      case LifecycleRef.ResourceLifecycle resource ->
-          negotiation.setStateForResource(
-              resource.resourceId(), transition.toState(), lifecycleReferences);
-      case LifecycleRef.NegotiationLifecycle ignored ->
-          negotiation.setCurrentState(transition.toState(), lifecycleReferences);
-    }
-    negotiations.save(negotiation);
+    write(lifecycle, assembled.negotiation(), transition.toState());
 
     runActions(permitted, assembled.context(), transition);
 
-    publisher.publishEvent(stateChangeOf(lifecycle, transition, postId));
+    publisher.publishEvent(
+        stateChangeOf(
+            lifecycle, transition.fromState(), transition.toState(), transition.event(), postId));
+  }
+
+  /**
+   * Writes {@code toState} and its Lifecycle Record. {@code Negotiation.setStateForResource} and
+   * {@code Negotiation.setCurrentState} each write both in one call, so the rule that arriving at
+   * the initial State appends no record lives in one place.
+   *
+   * <p>The Lifecycle Record references the State reached in the Definition Version the Lifecycle is
+   * pinned to.
+   */
+  private void write(LifecycleRef lifecycle, Negotiation negotiation, String toState) {
+    switch (lifecycle) {
+      case LifecycleRef.ResourceLifecycle resource ->
+          negotiation.setStateForResource(resource.resourceId(), toState, lifecycleReferences);
+      case LifecycleRef.NegotiationLifecycle ignored ->
+          negotiation.setCurrentState(toState, lifecycleReferences);
+    }
+    negotiations.save(negotiation);
   }
 
   /**
@@ -134,24 +168,18 @@ class EventFiringImpl implements EventFiring {
    * caller's Post, if any; a Resource event never has one.
    */
   private Object stateChangeOf(
-      LifecycleRef lifecycle, CompiledTransition transition, @Nullable String postId) {
+      LifecycleRef lifecycle,
+      @Nullable String fromState,
+      String toState,
+      String event,
+      @Nullable String postId) {
     return switch (lifecycle) {
       case LifecycleRef.ResourceLifecycle resource ->
           new ResourceStateChangeEvent(
-              this,
-              resource.negotiationId(),
-              resource.resourceId(),
-              transition.fromState(),
-              transition.toState(),
-              transition.event());
+              this, resource.negotiationId(), resource.resourceId(), fromState, toState, event);
       case LifecycleRef.NegotiationLifecycle negotiation ->
           new NegotiationStateChangeEvent(
-              this,
-              negotiation.negotiationId(),
-              transition.fromState(),
-              transition.toState(),
-              transition.event(),
-              postId);
+              this, negotiation.negotiationId(), fromState, toState, event, postId);
     };
   }
 

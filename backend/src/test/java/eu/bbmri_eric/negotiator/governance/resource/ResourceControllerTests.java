@@ -343,7 +343,8 @@ public class ResourceControllerTests {
             jsonPath("$._embedded.resources[0]._links.requirement-%s".formatted(requirementId))
                 .isNotEmpty())
         .andExpect(
-            jsonPath("$._embedded.resources[0]._links.MARK_AS_CHECKING_AVAILABILITY").isNotEmpty());
+            jsonPath("$._embedded.resources[0]._links.MARK_AS_CHECKING_AVAILABILITY")
+                .doesNotExist());
 
     InformationRequirement informationRequirement =
         informationRequirementRepository.findById(requirementId).get();

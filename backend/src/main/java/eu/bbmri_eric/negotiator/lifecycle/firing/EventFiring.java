@@ -107,4 +107,19 @@ public interface EventFiring {
    */
   Set<String> possibleEventsIfRequirementsMet(
       LifecycleRef lifecycle, EvaluationContext.Caller caller);
+
+  /**
+   * Writes {@code toState} onto a Resource's link through the same commit as {@link #fire}, with no
+   * judgement and no Action, and publishes a {@code ResourceStateChangeEvent} named {@code
+   * OVERRIDE}. Joins the caller's transaction and refuses to run without one.
+   *
+   * @throws org.springframework.transaction.IllegalTransactionStateException if no transaction is
+   *     active
+   * @throws IllegalStateException if the link carries no Definition Version Pin
+   * @throws eu.bbmri_eric.negotiator.lifecycle.LifecycleConfigurationException if the pinned
+   *     Definition Version declares no State named {@code toState}
+   * @throws eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException if the ids name no
+   *     Negotiation
+   */
+  void override(LifecycleRef.ResourceLifecycle lifecycle, String toState);
 }

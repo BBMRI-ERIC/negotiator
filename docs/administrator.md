@@ -57,7 +57,10 @@ There, you can add a new requirement by providing the following information:
   administrator or all participants.
 
 After you have added a requirement, it will be displayed in the list of requirements.
-The requirement will be triggered when a Representative tries to advance the State Machine.
+
+While the form has not been submitted for a Resource, the lifecycle event is not offered for that
+Resource. Instead, everyone who could otherwise trigger the event sees a link to the form on the
+Resource. Once the form is submitted, the link goes away and the event is offered.
 
 ## Webhooks
 
