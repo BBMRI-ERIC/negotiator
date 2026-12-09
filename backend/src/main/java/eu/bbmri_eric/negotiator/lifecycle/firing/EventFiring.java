@@ -5,6 +5,7 @@ import eu.bbmri_eric.negotiator.lifecycle.UnstartedLifecycleException;
 import eu.bbmri_eric.negotiator.lifecycle.evaluation.EvaluationOutcome;
 import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext;
 import java.util.Set;
+import org.springframework.lang.Nullable;
 
 /**
  * Event Firing: ids and a Caller in, a judged move out, committed when permitted.
@@ -21,10 +22,10 @@ import java.util.Set;
  * <p>Code outside the Lifecycle reaches this through {@code LifecycleEvents}, which fires as the
  * signed-in person. Code inside the Lifecycle that fires as the system calls this directly.
  *
- * <p>No controller calls Event Firing. Requests go through the Spring Statemachine path. Whoever
- * routes them here must also carry what the old Negotiation path does around the move: it creates a
- * Post from the request's message and puts its id on the published event, and it resets the
- * creation date on arriving at {@code SUBMITTED}. Neither happens here.
+ * <p>What a request does around the move stays with its caller. The Negotiation lifecycle service
+ * writes the Post that gives the reason before firing and passes its id, which this puts on the
+ * published state change, and it resets the creation date on arriving at {@code SUBMITTED}. Event
+ * Firing writes no Post and no creation date.
  */
 public interface EventFiring {
 
@@ -54,6 +55,21 @@ public interface EventFiring {
    *     Version does not exist or does not compile
    */
   EvaluationOutcome fire(LifecycleRef lifecycle, String event, EvaluationContext.Caller caller);
+
+  /**
+   * Fires {@code event} as {@link #fire(LifecycleRef, String, EvaluationContext.Caller)} does, and
+   * the published {@code NegotiationStateChangeEvent} carries {@code postId}, the Post the caller
+   * wrote to give the reason for the move.
+   *
+   * @param postId the Post's id, or null when the move comes with no Post
+   * @throws IllegalArgumentException if {@code postId} is not null and {@code lifecycle} names a
+   *     Resource's Lifecycle, whose state change carries no Post. Thrown before anything is read.
+   */
+  EvaluationOutcome fire(
+      LifecycleRef lifecycle,
+      String event,
+      EvaluationContext.Caller caller,
+      @Nullable String postId);
 
   /**
    * The Events {@code caller} could fire at this Lifecycle right now.

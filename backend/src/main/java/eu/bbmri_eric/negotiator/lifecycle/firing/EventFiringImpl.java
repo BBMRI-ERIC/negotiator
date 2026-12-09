@@ -15,6 +15,7 @@ import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.ResourceState
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,10 +48,24 @@ class EventFiringImpl implements EventFiring {
   @Transactional
   public EvaluationOutcome fire(
       LifecycleRef lifecycle, String event, EvaluationContext.Caller caller) {
+    return fire(lifecycle, event, caller, null);
+  }
+
+  /** Transactional for the same reason as the overload without a Post. */
+  @Override
+  @Transactional
+  public EvaluationOutcome fire(
+      LifecycleRef lifecycle,
+      String event,
+      EvaluationContext.Caller caller,
+      @Nullable String postId) {
+    if (postId != null && lifecycle instanceof LifecycleRef.ResourceLifecycle) {
+      throw new IllegalArgumentException("A Resource's state change carries no Post");
+    }
     AssembledEvaluation assembled = assembler.assemble(lifecycle, caller);
     EvaluationOutcome outcome = evaluator.evaluate(assembled.graph(), event, assembled.context());
     if (outcome instanceof EvaluationOutcome.Permitted permitted) {
-      commit(lifecycle, permitted, assembled);
+      commit(lifecycle, permitted, assembled, postId);
     }
     return outcome;
   }
@@ -95,7 +110,8 @@ class EventFiringImpl implements EventFiring {
   private void commit(
       LifecycleRef lifecycle,
       EvaluationOutcome.Permitted permitted,
-      AssembledEvaluation assembled) {
+      AssembledEvaluation assembled,
+      @Nullable String postId) {
     CompiledTransition transition = permitted.transition();
     Negotiation negotiation = assembled.negotiation();
 
@@ -110,16 +126,15 @@ class EventFiringImpl implements EventFiring {
 
     runActions(permitted, assembled.context(), transition);
 
-    publisher.publishEvent(stateChangeOf(lifecycle, transition));
+    publisher.publishEvent(stateChangeOf(lifecycle, transition, postId));
   }
 
   /**
-   * The same event the old path publishes for this scope, as names.
-   *
-   * <p>The Negotiation event carries no Post. The old path creates one from the request's message
-   * and passes its id along, and {@link EventFiring#fire} takes no message.
+   * The same event the old path publishes for this scope, as names. The Negotiation event names the
+   * caller's Post, if any; a Resource event never has one.
    */
-  private Object stateChangeOf(LifecycleRef lifecycle, CompiledTransition transition) {
+  private Object stateChangeOf(
+      LifecycleRef lifecycle, CompiledTransition transition, @Nullable String postId) {
     return switch (lifecycle) {
       case LifecycleRef.ResourceLifecycle resource ->
           new ResourceStateChangeEvent(
@@ -136,7 +151,7 @@ class EventFiringImpl implements EventFiring {
               transition.fromState(),
               transition.toState(),
               transition.event(),
-              null);
+              postId);
     };
   }
 

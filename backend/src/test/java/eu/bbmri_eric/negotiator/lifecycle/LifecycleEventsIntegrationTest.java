@@ -3,6 +3,7 @@ package eu.bbmri_eric.negotiator.lifecycle;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationStateChangeEvent;
 import eu.bbmri_eric.negotiator.util.IntegrationTest;
 import eu.bbmri_eric.negotiator.util.WithMockNegotiatorUser;
 import java.util.List;
@@ -13,6 +14,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 
 /**
  * The contract of {@link LifecycleEvents}, the Lifecycle's offer of Event Firing to other modules,
@@ -31,6 +34,7 @@ import org.springframework.test.annotation.DirtiesContext;
  * the definition rows. Flyway cleans and migrates on every context build.
  */
 @IntegrationTest(loadTestData = true)
+@RecordApplicationEvents
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class LifecycleEventsIntegrationTest {
 
@@ -47,6 +51,7 @@ class LifecycleEventsIntegrationTest {
 
   @Autowired LifecycleEvents lifecycleEvents;
   @Autowired JdbcTemplate jdbc;
+  @Autowired ApplicationEvents events;
 
   // ---------------------------------------------------------------- Negotiation scope
 
@@ -99,7 +104,30 @@ class LifecycleEventsIntegrationTest {
         .containsExactlyInAnyOrder("PAUSE", "ABANDON", "CONCLUDE");
   }
 
+  @Test
+  @WithMockNegotiatorUser(id = CREATOR)
+  @DisplayName("a move fired with a Post id names that Post on its state change")
+  void fire_atTheNegotiation_withAPostId_namesThePostOnTheStateChange() {
+    FiringOutcome outcome =
+        lifecycleEvents.fire(LifecycleRef.negotiation(NEGOTIATION), "PAUSE", "post-1");
+
+    assertThat(outcome).isEqualTo(new FiringOutcome.Moved("IN_PROGRESS", "PAUSED"));
+    assertThat(events.stream(NegotiationStateChangeEvent.class))
+        .singleElement()
+        .extracting(NegotiationStateChangeEvent::getPostId)
+        .isEqualTo("post-1");
+  }
+
   // ---------------------------------------------------------------- Resource scope
+
+  @Test
+  @WithMockNegotiatorUser(id = ADMIN, authorities = "ROLE_ADMIN")
+  @DisplayName("a Post id for a Resource's Lifecycle is refused before anything moves")
+  void fire_atTheResource_withAPostId_isAnIllegalArgument() {
+    assertThatThrownBy(() -> lifecycleEvents.fire(theResource(), "CONTACT", "post-1"))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(resourceState()).isEqualTo("SUBMITTED");
+  }
 
   @Test
   @WithMockNegotiatorUser(id = ADMIN, authorities = "ROLE_ADMIN")

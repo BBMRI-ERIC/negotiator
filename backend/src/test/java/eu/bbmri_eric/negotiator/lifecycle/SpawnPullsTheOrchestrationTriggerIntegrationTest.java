@@ -25,8 +25,8 @@ import org.springframework.test.annotation.DirtiesContext;
  *
  * <p>The subjects are seeded Negotiations pinned to the seeded {@code default-negotiation} v1,
  * whose System Event {@code AUTO_CONCLUDE} concludes a Negotiation once every Resource is delivered
- * or unavailable. Spawn runs asynchronously after the commit, so the conclusion is read under a
- * bounded wait.
+ * or unavailable. Spawn runs inside an approval, and after the commit of a link to a running
+ * Negotiation; either way the conclusion is read under a bounded wait.
  *
  * <p>{@code @DirtiesContext} runs after every method, because these tests move seeded Negotiations
  * and link Resources to them.
@@ -78,7 +78,9 @@ class SpawnPullsTheOrchestrationTriggerIntegrationTest {
   /**
    * {@code negotiation-5} is SUBMITTED, with two Resources (rows 5 and 7) that have no pin. Both
    * already hold a delivered State, as links written before an Override needed a pin did; an
-   * Override cannot put them there any more. Approval then runs Spawn, which pins them.
+   * Override cannot put them there any more. Approval runs Spawn inside the move, which pins them,
+   * and the approval itself publishes no Resource state change, so only Spawn's pull of the trigger
+   * can conclude the Negotiation.
    */
   @Test
   @WithMockNegotiatorUser(id = ADMIN, authorities = "ROLE_ADMIN")

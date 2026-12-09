@@ -1,6 +1,7 @@
 package eu.bbmri_eric.negotiator.lifecycle;
 
 import java.util.Set;
+import org.springframework.lang.Nullable;
 
 /**
  * Event Firing for code outside the Lifecycle, on behalf of the person making the current request.
@@ -44,6 +45,20 @@ public interface LifecycleEvents {
    *     as {@link FailureCategory#NO_TRANSITION}, not thrown.
    */
   FiringOutcome fire(LifecycleRef lifecycle, String event);
+
+  /**
+   * Fires {@code event} at a Negotiation's own Lifecycle as {@link #fire(LifecycleRef, String)}
+   * does, and the published state change names {@code postId}, the Post that gives the reason for
+   * the move.
+   *
+   * <p>The Post is the caller's to write, inside the same transaction and before firing, so a
+   * refusal the caller turns into an exception undoes it with everything else.
+   *
+   * @param postId the Post's id, or null when the move comes with no Post
+   * @throws IllegalArgumentException if {@code postId} is not null and {@code lifecycle} names a
+   *     Resource's Lifecycle, whose state change carries no Post. Thrown before anything is read.
+   */
+  FiringOutcome fire(LifecycleRef lifecycle, String event, @Nullable String postId);
 
   /**
    * The Possible Events of this Lifecycle for the signed-in person: the Events whose move would be

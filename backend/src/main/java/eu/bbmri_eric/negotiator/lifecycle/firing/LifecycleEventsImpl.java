@@ -8,6 +8,7 @@ import eu.bbmri_eric.negotiator.lifecycle.evaluation.EvaluationOutcome;
 import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -25,7 +26,12 @@ class LifecycleEventsImpl implements LifecycleEvents {
 
   @Override
   public FiringOutcome fire(LifecycleRef lifecycle, String event) {
-    return switch (firing.fire(lifecycle, event, signedInPerson())) {
+    return fire(lifecycle, event, null);
+  }
+
+  @Override
+  public FiringOutcome fire(LifecycleRef lifecycle, String event, @Nullable String postId) {
+    return switch (firing.fire(lifecycle, event, signedInPerson(), postId)) {
       case EvaluationOutcome.Permitted permitted ->
           new FiringOutcome.Moved(
               permitted.transition().fromState(), permitted.transition().toState());

@@ -3,117 +3,114 @@ package eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation;
 import eu.bbmri_eric.negotiator.common.AuthenticatedUserContext;
 import eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException;
 import eu.bbmri_eric.negotiator.common.exceptions.ForbiddenRequestException;
-import eu.bbmri_eric.negotiator.common.exceptions.LifecycleConflictException;
-import eu.bbmri_eric.negotiator.common.exceptions.LifecycleProblemType;
 import eu.bbmri_eric.negotiator.common.exceptions.WrongRequestException;
+import eu.bbmri_eric.negotiator.lifecycle.FiringOutcome;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleEvents;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleRef;
+import eu.bbmri_eric.negotiator.lifecycle.WellKnownNegotiationStates;
+import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.EnumBackedLifecycleCatalog;
-import java.util.List;
-import java.util.Objects;
+import eu.bbmri_eric.negotiator.negotiation.state_machine.LifecycleRefusals;
+import eu.bbmri_eric.negotiator.post.Post;
+import eu.bbmri_eric.negotiator.post.PostRepository;
+import eu.bbmri_eric.negotiator.post.PostType;
+import eu.bbmri_eric.negotiator.user.PersonRepository;
+import java.time.LocalDateTime;
 import java.util.Set;
-import java.util.stream.Collectors;
-import lombok.NoArgsConstructor;
-import lombok.extern.apachecommons.CommonsLog;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.messaging.support.MessageBuilder;
-import org.springframework.statemachine.StateMachine;
-import org.springframework.statemachine.recipes.persist.PersistStateMachineHandler;
-import org.springframework.statemachine.transition.Transition;
+import lombok.RequiredArgsConstructor;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-/** Spring State Machine implementation of the NegotiationLifecycleService. */
+/**
+ * Fires Events at a Negotiation's own Lifecycle through {@link LifecycleEvents}, on behalf of the
+ * signed-in person.
+ *
+ * <p>Only the Negotiation's creator or an administrator may fire at all. That is checked first, so
+ * anyone else gets the 403 before the current State is looked at.
+ *
+ * <p>Around a permitted move this writes what a request carries beyond the Event: a public Post
+ * from a non-empty message, sent by the signed-in person and named on the published state change,
+ * and a fresh creation date on arriving at {@code SUBMITTED}. Everything runs in one transaction,
+ * so a refusal, thrown as the exception {@link LifecycleRefusals} gives, undoes the Post too, and
+ * the state change reaches after-commit listeners only once the move and the Post are committed.
+ */
 @Service
-@CommonsLog
-@NoArgsConstructor
+@RequiredArgsConstructor
 public class NegotiationLifecycleServiceImpl implements NegotiationLifecycleService {
 
-  @Autowired NegotiationRepository negotiationRepository;
+  private final NegotiationRepository negotiationRepository;
+  private final PostRepository postRepository;
+  private final PersonRepository personRepository;
+  private final EnumBackedLifecycleCatalog lifecycleCatalog;
+  private final LifecycleEvents lifecycleEvents;
+  private final LifecycleRefusals refusals;
 
-  @Autowired private EnumBackedLifecycleCatalog lifecycleCatalog;
-
-  @Autowired
-  @Qualifier("persistHandler")
-  private PersistStateMachineHandler persistStateMachineHandler;
-
-  @Autowired
-  @Qualifier("negotiationStateMachine")
-  private StateMachine<String, String> stateMachine;
-
+  /** Empty for anyone who is neither the creator nor an administrator. */
   @Override
+  @Transactional(readOnly = true)
   public Set<String> getPossibleEvents(String negotiationId) throws EntityNotFoundException {
-    return getPossibleEventsForCurrentStateMachine(negotiationId);
-  }
-
-  @Override
-  public String sendEvent(String negotiationId, String event)
-      throws WrongRequestException, EntityNotFoundException {
-    changeStateMachine(negotiationId, event, null);
-    return getCurrentStateForNegotiation(negotiationId);
-  }
-
-  @Override
-  public String sendEvent(String negotiationId, String event, String message)
-      throws WrongRequestException, EntityNotFoundException {
-    changeStateMachine(negotiationId, event, message);
-    return getCurrentStateForNegotiation(negotiationId);
-  }
-
-  private void changeStateMachine(String negotiationId, String event, String message) {
-    ForbiddenRequestException notAllowed =
-        new ForbiddenRequestException(
-            "You are not allowed to %s the Negotiation".formatted(eventLabel(event).toLowerCase()));
-    if (!isCreatorOrAdmin(negotiationId)) {
-      throw notAllowed;
-    }
-    List<String> roles = AuthenticatedUserContext.getRoles();
-    String currentState = getCurrentStateForNegotiation(negotiationId);
-    Transition<String, String> transition =
-        stateMachine.getTransitions().stream()
-            .filter(t -> t.getSource().getId().equals(currentState))
-            .filter(t -> t.getTrigger().getEvent().equals(event))
-            .findFirst()
-            .orElseThrow(
-                () ->
-                    new LifecycleConflictException(
-                        LifecycleProblemType.NO_TRANSITION,
-                        "The Negotiation is %s, and no Transition leaves that State on %s."
-                            .formatted(stateLabel(currentState), eventLabel(event))));
-    if (!isSecurityRuleMet(transition, roles)) {
-      throw notAllowed;
-    }
-
-    persistStateMachineHandler
-        .handleEventWithStateReactively(
-            MessageBuilder.withPayload(event)
-                .setHeader("negotiationId", negotiationId)
-                .setHeader("postBody", message)
-                .setHeader(
-                    "postSenderId",
-                    AuthenticatedUserContext.getCurrentlyAuthenticatedUserInternalId())
-                .build(),
-            getCurrentStateForNegotiation(negotiationId))
-        .subscribe();
-  }
-
-  private String getCurrentStateForNegotiation(String negotiationId) {
-    return negotiationRepository
-        .findNegotiationStateById(negotiationId)
-        .orElseThrow(() -> new EntityNotFoundException(negotiationId));
-  }
-
-  private Set<String> getPossibleEventsForCurrentStateMachine(String negotiationId) {
     if (!isCreatorOrAdmin(negotiationId)) {
       return Set.of();
     }
-    List<String> roles = AuthenticatedUserContext.getRoles();
-    return stateMachine.getTransitions().stream()
-        .filter(
-            transition ->
-                transition.getSource().getId().equals(getCurrentStateForNegotiation(negotiationId)))
-        .filter(transition -> isSecurityRuleMet(transition, roles))
-        .map(transition -> transition.getTrigger().getEvent())
-        .collect(Collectors.toSet());
+    return lifecycleEvents.possibleEvents(LifecycleRef.negotiation(negotiationId));
+  }
+
+  @Override
+  @Transactional
+  public String sendEvent(String negotiationId, String event)
+      throws WrongRequestException, EntityNotFoundException {
+    return fire(negotiationId, event, null);
+  }
+
+  @Override
+  @Transactional
+  public String sendEvent(String negotiationId, String event, String message)
+      throws WrongRequestException, EntityNotFoundException {
+    return fire(negotiationId, event, message);
+  }
+
+  /**
+   * The Post is written before firing, because the published state change must name it. A refusal
+   * is thrown inside the transaction, so the Post goes with it.
+   */
+  private String fire(String negotiationId, String event, @Nullable String message) {
+    String notAllowed =
+        "You are not allowed to %s the Negotiation".formatted(eventLabel(event).toLowerCase());
+    if (!isCreatorOrAdmin(negotiationId)) {
+      throw new ForbiddenRequestException(notAllowed);
+    }
+    LifecycleRef lifecycle = LifecycleRef.negotiation(negotiationId);
+    String postId = message == null || message.isEmpty() ? null : postFrom(negotiationId, message);
+    return switch (lifecycleEvents.fire(lifecycle, event, postId)) {
+      case FiringOutcome.Moved moved -> {
+        if (WellKnownNegotiationStates.SUBMITTED.equals(moved.toState())) {
+          negotiation(negotiationId).setCreationDate(LocalDateTime.now());
+        }
+        yield moved.toState();
+      }
+      case FiringOutcome.Refused refused -> throw refusals.exceptionFor(lifecycle, event, refused);
+    };
+  }
+
+  private String postFrom(String negotiationId, String message) {
+    Long senderId = AuthenticatedUserContext.getCurrentlyAuthenticatedUserInternalId();
+    Post post =
+        Post.builder()
+            .negotiation(negotiation(negotiationId))
+            .text(message)
+            .type(PostType.PUBLIC)
+            .build();
+    post.setCreatedBy(personRepository.findById(senderId).orElse(null));
+    post.setCreationDate(LocalDateTime.now());
+    return postRepository.save(post).getId();
+  }
+
+  private Negotiation negotiation(String negotiationId) {
+    return negotiationRepository
+        .findById(negotiationId)
+        .orElseThrow(() -> new EntityNotFoundException(negotiationId));
   }
 
   /** Resolves the caller before reading their roles, so a missing caller fails as such. */
@@ -128,25 +125,10 @@ public class NegotiationLifecycleServiceImpl implements NegotiationLifecycleServ
         || negotiationRepository.existsByIdAndCreatedBy_Id(negotiationId, userId);
   }
 
-  private static boolean isSecurityRuleMet(
-      Transition<String, String> transition, List<String> roles) {
-    if (Objects.nonNull(transition.getSecurityRule())) {
-      return transition.getSecurityRule().getAttributes().stream().anyMatch(roles::contains);
-    }
-    return true;
-  }
-
   private String eventLabel(String event) {
     return lifecycleCatalog.label(
         EnumBackedLifecycleCatalog.Scope.NEGOTIATION,
         EnumBackedLifecycleCatalog.Element.EVENT,
         event);
-  }
-
-  private String stateLabel(String state) {
-    return lifecycleCatalog.label(
-        EnumBackedLifecycleCatalog.Scope.NEGOTIATION,
-        EnumBackedLifecycleCatalog.Element.STATE,
-        state);
   }
 }

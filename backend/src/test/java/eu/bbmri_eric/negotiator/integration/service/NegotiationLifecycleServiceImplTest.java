@@ -226,6 +226,23 @@ public class NegotiationLifecycleServiceImplTest {
             negotiationService.findById(negotiationDTO.getId(), false).getStatus()));
   }
 
+  /** Not {@code @Transactional}, so the refusal's rollback is what the Post count reads. */
+  @Test
+  @WithMockNegotiatorUser(authorities = "ROLE_ADMIN", id = 101L)
+  void sendEvent_refusedWithAMessage_writesNoPost() throws IOException {
+    NegotiationDTO negotiationDTO = saveNegotiation();
+    int numberOfPosts = postRepository.findByNegotiationId(negotiationDTO.getId()).size();
+
+    assertThrows(
+        LifecycleConflictException.class,
+        () ->
+            negotiationLifecycleService.sendEvent(
+                negotiationDTO.getId(), "ABANDON", "not acceptable"));
+
+    assertThat(postRepository.findByNegotiationId(negotiationDTO.getId())).hasSize(numberOfPosts);
+    assertThat(events.stream(NegotiationStateChangeEvent.class)).isEmpty();
+  }
+
   @Test
   @WithMockNegotiatorUser(id = 109L, authorities = "ROLE_ADMIN")
   @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
