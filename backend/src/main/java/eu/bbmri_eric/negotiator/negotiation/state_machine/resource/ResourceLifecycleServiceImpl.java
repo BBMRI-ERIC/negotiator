@@ -3,18 +3,18 @@ package eu.bbmri_eric.negotiator.negotiation.state_machine.resource;
 import eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException;
 import eu.bbmri_eric.negotiator.common.exceptions.WrongRequestException;
 import eu.bbmri_eric.negotiator.lifecycle.FiringOutcome;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions.DefinitionDescription;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions.TransitionDescription;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleEvents;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleRef;
 import eu.bbmri_eric.negotiator.lifecycle.UnstartedLifecycleException;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.LifecycleRefusals;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.statemachine.StateMachine;
-import org.springframework.statemachine.state.State;
-import org.springframework.statemachine.transition.Transition;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,23 +30,21 @@ import org.springframework.transaction.annotation.Transactional;
  * that is not linked, or whose Lifecycle has not started, is a not-found carrying the Negotiation's
  * id, and its Possible Events are empty. A Lifecycle that has started but is in no State is broken
  * data and fails as such.
- *
- * <p>{@link #getStateMachineDiagram} still reads the Spring Statemachine configuration.
  */
 @Service
 public class ResourceLifecycleServiceImpl implements ResourceLifecycleService {
 
   private final LifecycleEvents lifecycleEvents;
   private final LifecycleRefusals refusals;
-  private final StateMachine<String, String> stateMachine;
+  private final LifecycleDescriptions lifecycleDescriptions;
 
   public ResourceLifecycleServiceImpl(
       LifecycleEvents lifecycleEvents,
       LifecycleRefusals refusals,
-      @Qualifier("resourceStateMachine") StateMachine<String, String> stateMachine) {
+      LifecycleDescriptions lifecycleDescriptions) {
     this.lifecycleEvents = lifecycleEvents;
     this.refusals = refusals;
-    this.stateMachine = stateMachine;
+    this.lifecycleDescriptions = lifecycleDescriptions;
   }
 
   @Override
@@ -92,35 +90,44 @@ public class ResourceLifecycleServiceImpl implements ResourceLifecycleService {
     };
   }
 
+  /**
+   * The Resource Lifecycle new work runs, the active version of the Global Default Family, walked
+   * from its initial State. Each Transition nests its target's own Transitions under the target's
+   * name, so a State reached along several paths appears once per path. A State with no Transition
+   * out appears only as a target.
+   *
+   * <p>The walk does not descend into a State already on the current path, so a cycle in the graph
+   * ends the path at the Transition that closes it instead of recursing for ever.
+   */
   @Override
   public Map<String, Object> getStateMachineDiagram() {
+    DefinitionDescription definition = lifecycleDescriptions.activeResourceDefinition();
     Map<String, Object> diagram = new HashMap<>();
-    State<String, String> initialState = stateMachine.getInitialState();
-
-    traverseState(initialState, diagram, stateMachine);
-
+    walk(definition, definition.initialState(), diagram, new HashSet<>());
     return diagram;
   }
 
-  private void traverseState(
-      State<String, String> state,
-      Map<String, Object> diagram,
-      StateMachine<String, String> stateMachine) {
+  private static void walk(
+      DefinitionDescription definition,
+      String state,
+      Map<String, Object> into,
+      Set<String> statesOnPath) {
+    statesOnPath.add(state);
     Map<String, Object> transitions = new HashMap<>();
-    String stateId = state.getId();
-
-    for (Transition<String, String> transition : stateMachine.getTransitions()) {
-      if (transition.getSource().getId().equals(stateId)) {
-        Map<String, Object> transitionMap = new HashMap<>();
-        transitionMap.put("target", transition.getTarget().getId());
-        transitionMap.put("event", transition.getTrigger().getEvent());
-        transitions.put(transition.getTrigger().getEvent(), transitionMap);
-        traverseState(transition.getTarget(), transitionMap, stateMachine);
+    for (TransitionDescription transition : definition.transitions()) {
+      if (transition.fromState().equals(state)) {
+        Map<String, Object> node = new HashMap<>();
+        node.put("target", transition.toState());
+        node.put("event", transition.event());
+        transitions.put(transition.event(), node);
+        if (!statesOnPath.contains(transition.toState())) {
+          walk(definition, transition.toState(), node, statesOnPath);
+        }
       }
     }
-
     if (!transitions.isEmpty()) {
-      diagram.put(stateId, transitions);
+      into.put(state, transitions);
     }
+    statesOnPath.remove(state);
   }
 }

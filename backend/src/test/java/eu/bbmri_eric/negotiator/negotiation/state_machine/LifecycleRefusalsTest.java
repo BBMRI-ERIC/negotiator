@@ -1,9 +1,6 @@
 package eu.bbmri_eric.negotiator.negotiation.state_machine;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import eu.bbmri_eric.negotiator.common.exceptions.ForbiddenRequestException;
 import eu.bbmri_eric.negotiator.common.exceptions.LifecycleConflictException;
@@ -11,21 +8,28 @@ import eu.bbmri_eric.negotiator.common.exceptions.LifecycleProblemType;
 import eu.bbmri_eric.negotiator.lifecycle.FailureCategory;
 import eu.bbmri_eric.negotiator.lifecycle.FiringOutcome;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleRef;
-import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
+import eu.bbmri_eric.negotiator.util.IntegrationTest;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * A refused move answers what master answered for the same refusal: 403 for missing Required
  * Authority, 409 with a problem type for the rest, and master's sentences word for word. The
  * expected sentences are the ones master's two lifecycle services build, written out here as
  * literals.
+ *
+ * <p>Labels are read through the pins of the seeded {@code negotiation-1} and its one Resource, so
+ * the sentences come from the seeded v1 Definition Versions.
  */
+@IntegrationTest(loadTestData = true)
 class LifecycleRefusalsTest {
 
   private static final String NEGOTIATION = "negotiation-1";
@@ -34,9 +38,7 @@ class LifecycleRefusalsTest {
   private static final LifecycleRef RESOURCE_LIFECYCLE =
       LifecycleRef.resource(NEGOTIATION, RESOURCE);
 
-  private final NegotiationRepository negotiations = mock(NegotiationRepository.class);
-  private final LifecycleRefusals refusals =
-      new LifecycleRefusals(new EnumBackedLifecycleCatalog(), negotiations);
+  @Autowired LifecycleRefusals refusals;
 
   @Test
   @DisplayName("missing Required Authority on a Negotiation answers master's 403")
@@ -107,53 +109,6 @@ class LifecycleRefusalsTest {
         LifecycleProblemType.NO_TRANSITION,
         "The Resource is Submitted, and no Transition leaves that State on Grant Access to"
             + " Resource.");
-  }
-
-  /**
-   * {@code RETURN_FOR_RESUBMISSION} sat on no Transition under Spring Statemachine, so the v1
-   * definition does not declare it. Master still answered the same no-transition 409 for it. The
-   * refusal names no State, so the State is read for the sentence.
-   */
-  @Test
-  @DisplayName("an Event the definition does not declare answers the same 409 at a Resource")
-  void resourceUnknownEvent_isTheSameConflict() {
-    when(negotiations.findNegotiationResourceStateById(NEGOTIATION, RESOURCE))
-        .thenReturn(Optional.of("SUBMITTED"));
-
-    RuntimeException answer =
-        refusals.exceptionFor(
-            RESOURCE_LIFECYCLE,
-            "RETURN_FOR_RESUBMISSION",
-            refused(
-                FailureCategory.NO_TRANSITION,
-                "UNKNOWN_EVENT",
-                Map.of("event", "RETURN_FOR_RESUBMISSION", "definitionVersionId", 2L)));
-
-    assertConflict(
-        answer,
-        LifecycleProblemType.NO_TRANSITION,
-        "The Resource is Submitted, and no Transition leaves that State on Return for"
-            + " Resubmission.");
-  }
-
-  @Test
-  @DisplayName("an Event the definition does not declare answers the same 409 at a Negotiation")
-  void negotiationUnknownEvent_isTheSameConflict() {
-    when(negotiations.findNegotiationStateById(NEGOTIATION)).thenReturn(Optional.of("IN_PROGRESS"));
-
-    RuntimeException answer =
-        refusals.exceptionFor(
-            NEGOTIATION_LIFECYCLE,
-            "START",
-            refused(
-                FailureCategory.NO_TRANSITION,
-                "UNKNOWN_EVENT",
-                Map.of("event", "START", "definitionVersionId", 1L)));
-
-    assertConflict(
-        answer,
-        LifecycleProblemType.NO_TRANSITION,
-        "The Negotiation is In Progress, and no Transition leaves that State on Start.");
   }
 
   @Test
@@ -272,26 +227,59 @@ class LifecycleRefusalsTest {
   }
 
   /**
-   * Master looked the label up in the enums and failed with {@link IllegalArgumentException} (400)
-   * for an Event they did not hold; the label source still does. A controller refuses such a name
-   * before it reaches a service anyway.
+   * An Event the pinned Definition Version does not declare has no label, and no sentence can name
+   * it. Master failed with {@link IllegalArgumentException} (400) for an Event its enums did not
+   * hold, and so does this, for {@code START} and {@code RETURN_FOR_RESUBMISSION} too: v1 declares
+   * neither. A controller refuses such a name before it reaches a service anyway.
+   */
+  @ParameterizedTest(name = "{1}")
+  @MethodSource("eventsThePinnedVersionDoesNotDeclare")
+  @DisplayName("an Event the pinned version does not declare fails with IllegalArgumentException")
+  void undeclaredEvent_failsWithIllegalArgument(LifecycleRef lifecycle, String event) {
+    assertThat(
+            refusals.exceptionFor(
+                lifecycle,
+                event,
+                refused(
+                    FailureCategory.NO_TRANSITION,
+                    "UNKNOWN_EVENT",
+                    Map.of("event", event, "definitionVersionId", 1L))))
+        .isExactlyInstanceOf(IllegalArgumentException.class);
+  }
+
+  static Stream<Arguments> eventsThePinnedVersionDoesNotDeclare() {
+    return Stream.of(
+        Arguments.of(NEGOTIATION_LIFECYCLE, "START"),
+        Arguments.of(RESOURCE_LIFECYCLE, "RETURN_FOR_RESUBMISSION"),
+        Arguments.of(RESOURCE_LIFECYCLE, "NOT_AN_EVENT"));
+  }
+
+  /**
+   * The Guard's parent States are Wiring configuration, never checked against a Negotiation
+   * definition, so one the parent's pinned version does not declare has no label to name.
    */
   @Test
-  @DisplayName("an Event no label exists for fails as master did, with IllegalArgumentException")
-  void eventWithoutALabel_failsAsMasterDid() {
-    when(negotiations.findNegotiationResourceStateById(NEGOTIATION, RESOURCE))
-        .thenReturn(Optional.of("SUBMITTED"));
+  @DisplayName("a parent State the Negotiation's version does not declare answers a fixed sentence")
+  void parentStateTheNegotiationDoesNotDeclare_answersAFixedSentence() {
+    RuntimeException answer =
+        refusals.exceptionFor(
+            RESOURCE_LIFECYCLE,
+            "CONTACT",
+            refused(
+                FailureCategory.DOMAIN_STATE_CONFLICT,
+                "PARENT_NEGOTIATION_NOT_IN_PROGRESS",
+                Map.of(
+                    "parentNegotiationState",
+                    "PAUSED",
+                    "requiredParentState",
+                    List.of("NOT_A_NEGOTIATION_STATE"),
+                    "guard",
+                    "NEGOTIATION_APPROVED")));
 
-    assertThatThrownBy(
-            () ->
-                refusals.exceptionFor(
-                    RESOURCE_LIFECYCLE,
-                    "NOT_AN_EVENT",
-                    refused(
-                        FailureCategory.NO_TRANSITION,
-                        "UNKNOWN_EVENT",
-                        Map.of("event", "NOT_AN_EVENT", "definitionVersionId", 2L))))
-        .isInstanceOf(IllegalArgumentException.class);
+    assertConflict(
+        answer,
+        LifecycleProblemType.DOMAIN_STATE_CONFLICT,
+        "This Event cannot fire in the current state of the Negotiation.");
   }
 
   private static FiringOutcome.Refused refused(

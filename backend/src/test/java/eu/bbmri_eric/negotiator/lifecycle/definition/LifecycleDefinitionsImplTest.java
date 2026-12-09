@@ -41,7 +41,13 @@ class LifecycleDefinitionsImplTest {
   private final DefinitionVersionLoader loader = mock(DefinitionVersionLoader.class);
 
   private final LifecycleDefinitions definitions =
-      new LifecycleDefinitionsImpl(resolution, loader, bindingAnyGuard(), bindingAnyAction());
+      new LifecycleDefinitionsImpl(
+          resolution,
+          loader,
+          bindingAnyGuard(),
+          bindingAnyAction(),
+          mock(StateRepository.class),
+          mock(EventRepository.class));
 
   @Test
   @DisplayName("a version asked for twice is loaded and compiled once, and answered identically")

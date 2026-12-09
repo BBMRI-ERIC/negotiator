@@ -1,22 +1,23 @@
 package eu.bbmri_eric.negotiator.negotiation.dto;
 
-import eu.bbmri_eric.negotiator.negotiation.state_machine.EnumBackedLifecycleCatalog;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 import java.util.Collection;
 import java.util.Objects;
 
 /**
- * Checks {@link KnownNegotiationStateNames} against the Lifecycle catalog rather than a hand-kept
- * list, so the check cannot drift from the States that exist.
+ * Checks {@link KnownNegotiationStateNames} against the Negotiation-scope Definition Versions
+ * rather than a hand-kept list, so the check cannot drift from the States that exist. A name any
+ * version declares is known, because the filter spans Negotiations pinned to every version.
  */
 class KnownNegotiationStateNamesValidator
     implements ConstraintValidator<KnownNegotiationStateNames, Collection<String>> {
 
-  private final EnumBackedLifecycleCatalog catalog;
+  private final LifecycleDescriptions descriptions;
 
-  KnownNegotiationStateNamesValidator(EnumBackedLifecycleCatalog catalog) {
-    this.catalog = catalog;
+  KnownNegotiationStateNamesValidator(LifecycleDescriptions descriptions) {
+    this.descriptions = descriptions;
   }
 
   @Override
@@ -28,10 +29,6 @@ class KnownNegotiationStateNamesValidator
   }
 
   private boolean isKnown(String name) {
-    return Objects.isNull(name)
-        || catalog.nameExists(
-            EnumBackedLifecycleCatalog.Scope.NEGOTIATION,
-            EnumBackedLifecycleCatalog.Element.STATE,
-            name);
+    return Objects.isNull(name) || descriptions.isNegotiationStateName(name);
   }
 }

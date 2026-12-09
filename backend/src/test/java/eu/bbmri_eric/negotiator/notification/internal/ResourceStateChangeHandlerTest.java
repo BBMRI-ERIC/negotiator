@@ -4,14 +4,16 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleRef;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.EnumBackedLifecycleCatalog;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.ResourceStateChangeEvent;
 import eu.bbmri_eric.negotiator.notification.NotificationCreateDTO;
 import eu.bbmri_eric.negotiator.notification.NotificationService;
 import eu.bbmri_eric.negotiator.user.Person;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,13 +33,30 @@ class ResourceStateChangeHandlerTest {
 
   @Mock private Person requester;
 
+  @Mock private LifecycleDescriptions descriptions;
+
+  /** The labels the seeded Resource Definition Version gives these States. */
+  private static final Map<String, String> LABELS =
+      Map.of(
+          "SUBMITTED", "Submitted",
+          "REPRESENTATIVE_CONTACTED", "Representative Contacted",
+          "RESOURCE_UNAVAILABLE_WILLING_TO_COLLECT", "Resource Unavailable, Willing to Collect",
+          "RESOURCE_MADE_AVAILABLE", "Resource Made Available");
+
   private ResourceStateChangeHandler handler;
 
   @BeforeEach
   void setUp() {
     handler =
-        new ResourceStateChangeHandler(
-            negotiationRepository, notificationService, new EnumBackedLifecycleCatalog());
+        new ResourceStateChangeHandler(negotiationRepository, notificationService, descriptions);
+    lenient()
+        .when(descriptions.state(any(LifecycleRef.class), anyString()))
+        .thenAnswer(
+            call -> {
+              String name = call.getArgument(1);
+              return Optional.ofNullable(LABELS.get(name))
+                  .map(label -> new LifecycleDescriptions.Description(name, label, null));
+            });
     lenient().when(requester.getId()).thenReturn(42L);
     lenient().when(negotiation.getCreatedBy()).thenReturn(requester);
     lenient().when(negotiation.getTitle()).thenReturn("Test Negotiation");
@@ -81,6 +100,19 @@ class ResourceStateChangeHandlerTest {
     assertEquals(
         "Resource resource-2 had a change of status in your request Test Negotiation, from Resource Unavailable, Willing to Collect to Resource Made Available",
         capturedNotification().getBody());
+  }
+
+  @Test
+  void notify_ReadsTheLabelsThroughTheResourcesOwnLifecycle() {
+    when(negotiationRepository.findById("NEG-123")).thenReturn(Optional.of(negotiation));
+
+    handler.notify(
+        new ResourceStateChangeEvent(
+            this, "NEG-123", "resource-1", "SUBMITTED", "REPRESENTATIVE_CONTACTED", "CONTACT"));
+
+    verify(descriptions).state(LifecycleRef.resource("NEG-123", "resource-1"), "SUBMITTED");
+    verify(descriptions)
+        .state(LifecycleRef.resource("NEG-123", "resource-1"), "REPRESENTATIVE_CONTACTED");
   }
 
   @Test

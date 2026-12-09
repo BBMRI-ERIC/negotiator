@@ -1,11 +1,16 @@
 package eu.bbmri_eric.negotiator.lifecycle.definition;
 
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions.Description;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions.StateDescription;
 import eu.bbmri_eric.negotiator.lifecycle.graph.ActionCatalogue;
 import eu.bbmri_eric.negotiator.lifecycle.graph.CompiledGraph;
 import eu.bbmri_eric.negotiator.lifecycle.graph.GuardCatalogue;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
@@ -25,13 +30,19 @@ class LifecycleDefinitionsImpl implements LifecycleDefinitions {
 
   private final DefinitionResolver resolution;
   private final CompiledGraphCache graphs;
+  private final StateRepository states;
+  private final EventRepository events;
 
   LifecycleDefinitionsImpl(
       DefinitionResolver resolution,
       DefinitionVersionLoader loader,
       GuardCatalogue guardCatalogue,
-      ActionCatalogue actionCatalogue) {
+      ActionCatalogue actionCatalogue,
+      StateRepository states,
+      EventRepository events) {
     this.resolution = resolution;
+    this.states = states;
+    this.events = events;
     DefinitionCompiler compiler = new DefinitionCompiler(guardCatalogue, actionCatalogue);
     this.graphs = new CompiledGraphCache(id -> compiler.compile(loader.load(id)));
   }
@@ -61,6 +72,42 @@ class LifecycleDefinitionsImpl implements LifecycleDefinitions {
     return definitionVersionIds.stream()
         .distinct()
         .collect(Collectors.toUnmodifiableMap(id -> id, this::graphFor));
+  }
+
+  @Override
+  public Optional<Description> state(long definitionVersionId, String name) {
+    return states
+        .findByLifecycleDefinitionIdAndName(definitionVersionId, name)
+        .map(state -> new Description(state.getName(), state.getLabel(), state.getDescription()));
+  }
+
+  @Override
+  public Optional<Description> event(long definitionVersionId, String name) {
+    return events
+        .findByLifecycleDefinitionIdAndName(definitionVersionId, name)
+        .map(event -> new Description(event.getName(), event.getLabel(), event.getDescription()));
+  }
+
+  /** The rows come ordered by id, and the sort is stable, so ties keep declaration order. */
+  @Override
+  public List<StateDescription> states(long definitionVersionId) {
+    return states.findByLifecycleDefinitionIdOrderById(definitionVersionId).stream()
+        .sorted(
+            Comparator.comparing(
+                State::getProgressOrder, Comparator.nullsLast(Comparator.naturalOrder())))
+        .map(
+            state ->
+                new StateDescription(
+                    state.getName(),
+                    state.getLabel(),
+                    state.getDescription(),
+                    state.getProgressOrder()))
+        .toList();
+  }
+
+  @Override
+  public boolean anyNegotiationVersionDeclaresState(String name) {
+    return states.existsByNameAndLifecycleDefinitionScope(name, DefinitionScope.NEGOTIATION);
   }
 
   /**

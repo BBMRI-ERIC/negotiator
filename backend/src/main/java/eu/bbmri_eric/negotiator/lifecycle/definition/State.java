@@ -48,6 +48,12 @@ class State {
   @Column(nullable = false)
   private String label;
 
+  /** Shown beside the label, where there is room for a sentence. */
+  private String description;
+
+  /** How far along its Lifecycle this State sits, lowest first. Null when it has no place. */
+  private Integer progressOrder;
+
   @Builder.Default
   @Column(nullable = false)
   private boolean initial = false;

@@ -74,21 +74,19 @@ class LifecycleEnumDecouplingGuardTest {
 
   /**
    * The Lifecycle's own package, where the enums are declared and Spring Statemachine runs. The
-   * whole package is deleted at cutover. {@code EnumBackedLifecycleCatalog} lives here so consumers
-   * can ask about the enums without naming them.
+   * whole package is deleted at cutover.
    */
   private static final String STATE_MACHINE_PACKAGE_PATH =
       NEGOTIATOR_PACKAGE_PATH + "/negotiation/state_machine";
 
   /**
-   * The three metadata DTOs, each holding one enum as its {@code value} field. They stay exempt
-   * until someone decides whether an endpoint listing every State still makes sense. They are
-   * listed by full path, so another file with the same simple name is not exempt.
+   * The two metadata DTOs, each holding one enum as its {@code value} field. They stay exempt until
+   * someone decides whether an endpoint listing every State still makes sense. They are listed by
+   * full path, so another file with the same simple name is not exempt.
    */
   private static final List<String> METADATA_DTO_FILES =
       List.of(
           NEGOTIATOR_PACKAGE_PATH + "/negotiation/dto/NegotiationStateMetadataDto.java",
-          NEGOTIATOR_PACKAGE_PATH + "/governance/resource/dto/ResourceStateMetadataDto.java",
           NEGOTIATOR_PACKAGE_PATH + "/governance/resource/dto/ResourceEventMetadataDto.java");
 
   /**
@@ -142,10 +140,10 @@ class LifecycleEnumDecouplingGuardTest {
                 - a name that is only passed along, such as a DTO field, a filter value or a
                   query parameter, is data and travels as a String from the column, the request
                   or the Pin;
-                - a label, a description, an existence check or a Resource State's ordinal comes
-                  from EnumBackedLifecycleCatalog, which is deleted together with the enums.
+                - a label, a description, an existence check or a Resource State's Progress
+                  Order comes from LifecycleDescriptions, read through the Lifecycle's pin.
 
-              The only exemptions are %s (the Lifecycle's own package) and the three metadata
+              The only exemptions are %s (the Lifecycle's own package) and the two metadata
               DTOs. Do not add an exemption to make the build pass."""
                   .formatted(STATE_MACHINE_PACKAGE_PATH.replace('/', '.'))));
     }

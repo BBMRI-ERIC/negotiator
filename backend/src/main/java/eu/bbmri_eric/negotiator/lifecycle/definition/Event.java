@@ -41,4 +41,8 @@ class Event {
   /** Shown to people offered the Event. */
   @Column(nullable = false, updatable = false)
   private String label;
+
+  /** Shown beside the label, where there is room for a sentence. */
+  @Column(updatable = false)
+  private String description;
 }

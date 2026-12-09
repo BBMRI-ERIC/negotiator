@@ -50,6 +50,22 @@ class LifecycleContextAssembler {
     };
   }
 
+  /**
+   * The Definition Version Pin of the Lifecycle {@code lifecycle} names, refused as {@link
+   * #assemble} refuses it: no Negotiation or no such Resource of it is not found, and a link with
+   * no pin is an Unstarted Lifecycle. It reads no State.
+   */
+  long pinOf(LifecycleRef lifecycle) {
+    Negotiation negotiation = negotiationOf(lifecycle);
+    return switch (lifecycle) {
+      case LifecycleRef.NegotiationLifecycle ignored -> pinOf(negotiation);
+      case LifecycleRef.ResourceLifecycle resource -> {
+        resourceOf(negotiation, resource.resourceId());
+        yield pinOf(negotiation, resource);
+      }
+    };
+  }
+
   private AssembledEvaluation assembleNegotiation(
       LifecycleRef.NegotiationLifecycle lifecycle, EvaluationContext.Caller caller) {
     Negotiation negotiation = negotiationOf(lifecycle);

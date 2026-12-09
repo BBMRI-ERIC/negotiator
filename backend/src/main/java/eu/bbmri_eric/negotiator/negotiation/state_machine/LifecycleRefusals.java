@@ -4,13 +4,12 @@ import eu.bbmri_eric.negotiator.common.exceptions.ForbiddenRequestException;
 import eu.bbmri_eric.negotiator.common.exceptions.LifecycleConflictException;
 import eu.bbmri_eric.negotiator.common.exceptions.LifecycleProblemType;
 import eu.bbmri_eric.negotiator.lifecycle.FiringOutcome;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions.Description;
 import eu.bbmri_eric.negotiator.lifecycle.LifecycleRef;
-import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.EnumBackedLifecycleCatalog.Element;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.EnumBackedLifecycleCatalog.Scope;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -23,8 +22,10 @@ import org.springframework.stereotype.Component;
  * sentence, which names States and Events by their labels. A reason code without a sentence of its
  * own gets a fixed sentence of its category, so no reason code, Guard or id reaches the caller.
  *
- * <p>An Event the label source does not know fails with {@link IllegalArgumentException}, as the
- * services always have.
+ * <p>Labels are read through the pin of the Lifecycle that refused, and a parent Negotiation's
+ * States through the Negotiation's own pin. An Event that version does not declare has no label, so
+ * it is answered with {@link IllegalArgumentException}, as the services always answered an Event
+ * they did not know.
  */
 @Component
 @RequiredArgsConstructor
@@ -38,8 +39,7 @@ public class LifecycleRefusals {
   private static final String PARENT_NEGOTIATION_NOT_IN_PROGRESS =
       "PARENT_NEGOTIATION_NOT_IN_PROGRESS";
 
-  private final EnumBackedLifecycleCatalog catalog;
-  private final NegotiationRepository negotiationRepository;
+  private final LifecycleDescriptions descriptions;
 
   /**
    * The exception to throw for {@code refused}, which firing {@code event} at {@code lifecycle}
@@ -47,6 +47,9 @@ public class LifecycleRefusals {
    */
   public RuntimeException exceptionFor(
       LifecycleRef lifecycle, String event, FiringOutcome.Refused refused) {
+    if (UNKNOWN_EVENT.equals(refused.reasonCode())) {
+      return new IllegalArgumentException("Unknown Event: " + event);
+    }
     return switch (refused.category()) {
       case AUTHORIZATION -> new ForbiddenRequestException(forbidden(lifecycle, event, refused));
       case NO_TRANSITION ->
@@ -75,18 +78,11 @@ public class LifecycleRefusals {
     };
   }
 
-  /**
-   * An Event the definition does not declare is the same conflict to the caller as one with no
-   * Transition from the current State. Its refusal names no State, and since a refused move writes
-   * nothing, the State read now is the one the move was judged from.
-   */
   private String noTransition(LifecycleRef lifecycle, String event, FiringOutcome.Refused refused) {
     Optional<String> fromState =
-        switch (refused.reasonCode()) {
-          case NO_TRANSITION_FOR_EVENT -> stringDetail(refused, "fromState");
-          case UNKNOWN_EVENT -> currentState(lifecycle);
-          default -> Optional.empty();
-        };
+        NO_TRANSITION_FOR_EVENT.equals(refused.reasonCode())
+            ? stringDetail(refused, "fromState").flatMap(state -> stateLabel(lifecycle, state))
+            : Optional.empty();
     if (fromState.isEmpty()) {
       return "No Transition leaves the current State on this Event.";
     }
@@ -94,10 +90,10 @@ public class LifecycleRefusals {
     return switch (lifecycle) {
       case LifecycleRef.NegotiationLifecycle n ->
           "The Negotiation is %s, and no Transition leaves that State on %s."
-              .formatted(label(Scope.NEGOTIATION, Element.STATE, fromState.get()), eventLabel);
+              .formatted(fromState.get(), eventLabel);
       case LifecycleRef.ResourceLifecycle r ->
           "The Resource is %s, and no Transition leaves that State on %s."
-              .formatted(label(Scope.RESOURCE, Element.STATE, fromState.get()), eventLabel);
+              .formatted(fromState.get(), eventLabel);
     };
   }
 
@@ -111,51 +107,57 @@ public class LifecycleRefusals {
     return "An Information Requirement on this Event is not met.";
   }
 
+  /**
+   * The parent's States are named by their labels in the Negotiation's own pinned version. The
+   * Guard's admitted States are Wiring configuration, never checked against that version, so a name
+   * it does not declare leaves the fixed sentence.
+   */
   private String domainStateConflict(
       LifecycleRef lifecycle, String event, FiringOutcome.Refused refused) {
-    Optional<String> parentState = stringDetail(refused, "parentNegotiationState");
-    Optional<Collection<?>> requiredStates = listDetail(refused, "requiredParentState");
     if (lifecycle instanceof LifecycleRef.ResourceLifecycle
-        && PARENT_NEGOTIATION_NOT_IN_PROGRESS.equals(refused.reasonCode())
-        && parentState.filter(this::isNegotiationState).isPresent()
-        && requiredStates.filter(this::areNegotiationStates).isPresent()) {
-      return "%s cannot fire while the Negotiation is %s, only while it is %s."
-          .formatted(
-              eventLabel(lifecycle, event),
-              label(Scope.NEGOTIATION, Element.STATE, parentState.get()),
-              requiredStates.get().stream()
-                  .map(state -> label(Scope.NEGOTIATION, Element.STATE, (String) state))
-                  .collect(Collectors.joining(" or ")));
+        && PARENT_NEGOTIATION_NOT_IN_PROGRESS.equals(refused.reasonCode())) {
+      LifecycleRef parent = LifecycleRef.negotiation(lifecycle.negotiationId());
+      Optional<String> parentState =
+          stringDetail(refused, "parentNegotiationState")
+              .flatMap(state -> stateLabel(parent, state));
+      Optional<List<String>> requiredStates =
+          listDetail(refused, "requiredParentState").flatMap(states -> stateLabels(parent, states));
+      if (parentState.isPresent() && requiredStates.isPresent()) {
+        return "%s cannot fire while the Negotiation is %s, only while it is %s."
+            .formatted(
+                eventLabel(lifecycle, event),
+                parentState.get(),
+                String.join(" or ", requiredStates.get()));
+      }
     }
     return "This Event cannot fire in the current state of the Negotiation.";
   }
 
-  private Optional<String> currentState(LifecycleRef lifecycle) {
-    return switch (lifecycle) {
-      case LifecycleRef.NegotiationLifecycle n ->
-          negotiationRepository.findNegotiationStateById(n.negotiationId());
-      case LifecycleRef.ResourceLifecycle r ->
-          negotiationRepository.findNegotiationResourceStateById(r.negotiationId(), r.resourceId());
-    };
+  /** Every label, or empty if the list is empty or any name has none. */
+  private Optional<List<String>> stateLabels(LifecycleRef lifecycle, Collection<?> names) {
+    List<Optional<String>> labels =
+        names.stream()
+            .map(
+                name ->
+                    name instanceof String state
+                        ? stateLabel(lifecycle, state)
+                        : Optional.<String>empty())
+            .toList();
+    if (labels.isEmpty() || labels.stream().anyMatch(Optional::isEmpty)) {
+      return Optional.empty();
+    }
+    return Optional.of(labels.stream().map(Optional::get).toList());
   }
 
-  private boolean isNegotiationState(Object name) {
-    return name instanceof String state
-        && catalog.nameExists(Scope.NEGOTIATION, Element.STATE, state);
-  }
-
-  private boolean areNegotiationStates(Collection<?> names) {
-    return !names.isEmpty() && names.stream().allMatch(this::isNegotiationState);
+  private Optional<String> stateLabel(LifecycleRef lifecycle, String state) {
+    return descriptions.state(lifecycle, state).map(Description::label);
   }
 
   private String eventLabel(LifecycleRef lifecycle, String event) {
-    Scope scope =
-        lifecycle instanceof LifecycleRef.ResourceLifecycle ? Scope.RESOURCE : Scope.NEGOTIATION;
-    return label(scope, Element.EVENT, event);
-  }
-
-  private String label(Scope scope, Element element, String name) {
-    return catalog.label(scope, element, name);
+    return descriptions
+        .event(lifecycle, event)
+        .map(Description::label)
+        .orElseThrow(() -> new IllegalArgumentException("Unknown Event: " + event));
   }
 
   private static Optional<String> stringDetail(FiringOutcome.Refused refused, String key) {

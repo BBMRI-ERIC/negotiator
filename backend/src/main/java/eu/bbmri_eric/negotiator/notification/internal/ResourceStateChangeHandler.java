@@ -1,9 +1,10 @@
 package eu.bbmri_eric.negotiator.notification.internal;
 
 import eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleRef;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.EnumBackedLifecycleCatalog;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.ResourceStateChangeEvent;
 import eu.bbmri_eric.negotiator.notification.NotificationCreateDTO;
 import eu.bbmri_eric.negotiator.notification.NotificationService;
@@ -19,15 +20,15 @@ public class ResourceStateChangeHandler implements NotificationStrategy<Resource
       "Resource %s had a change of status in your request %s, from %s to %s";
   private final NegotiationRepository negotiationRepository;
   private final NotificationService notificationService;
-  private final EnumBackedLifecycleCatalog lifecycleCatalog;
+  private final LifecycleDescriptions lifecycleDescriptions;
 
   public ResourceStateChangeHandler(
       NegotiationRepository negotiationRepository,
       NotificationService notificationService,
-      EnumBackedLifecycleCatalog lifecycleCatalog) {
+      LifecycleDescriptions lifecycleDescriptions) {
     this.negotiationRepository = negotiationRepository;
     this.notificationService = notificationService;
-    this.lifecycleCatalog = lifecycleCatalog;
+    this.lifecycleDescriptions = lifecycleDescriptions;
   }
 
   @Override
@@ -49,15 +50,20 @@ public class ResourceStateChangeHandler implements NotificationStrategy<Resource
             BODY.formatted(
                 event.getResourceId(),
                 negotiation.getTitle(),
-                stateLabel(event.getFromState()),
-                stateLabel(event.getToState())),
+                stateLabel(event, event.getFromState()),
+                stateLabel(event, event.getToState())),
             event.getNegotiationId()));
   }
 
-  private String stateLabel(String stateName) {
-    return lifecycleCatalog.label(
-        EnumBackedLifecycleCatalog.Scope.RESOURCE,
-        EnumBackedLifecycleCatalog.Element.STATE,
-        stateName);
+  /** Both States are read in the Definition Version the Resource's link is pinned to. */
+  private String stateLabel(ResourceStateChangeEvent event, String stateName) {
+    return lifecycleDescriptions
+        .state(LifecycleRef.resource(event.getNegotiationId(), event.getResourceId()), stateName)
+        .orElseThrow(
+            () ->
+                new IllegalStateException(
+                    "The pinned Definition Version of Resource %s declares no State %s"
+                        .formatted(event.getResourceId(), stateName)))
+        .label();
   }
 }

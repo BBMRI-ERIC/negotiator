@@ -2,6 +2,8 @@ package eu.bbmri_eric.negotiator.negotiation.state_machine.resource;
 
 import eu.bbmri_eric.negotiator.governance.resource.dto.ResourceEventMetadataDto;
 import eu.bbmri_eric.negotiator.governance.resource.dto.ResourceStateMetadataDto;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions.StateDescription;
 import eu.bbmri_eric.negotiator.negotiation.mappers.ResourceEventAssembler;
 import eu.bbmri_eric.negotiator.negotiation.mappers.ResourceStateAssembler;
 import io.swagger.v3.oas.annotations.Operation;
@@ -31,32 +33,51 @@ public class ResourceLifecycleController {
   private final ResourceStateAssembler assembler;
   private final ResourceEventAssembler resourceEventAssembler;
   private final ResourceLifecycleService resourceLifecycleService;
+  private final LifecycleDescriptions lifecycleDescriptions;
 
   public ResourceLifecycleController(
       ModelMapper modelMapper,
       ResourceStateAssembler assembler,
       ResourceEventAssembler resourceEventAssembler,
-      ResourceLifecycleService resourceLifecycleService) {
+      ResourceLifecycleService resourceLifecycleService,
+      LifecycleDescriptions lifecycleDescriptions) {
     this.modelMapper = modelMapper;
     this.assembler = assembler;
     this.resourceEventAssembler = resourceEventAssembler;
     this.resourceLifecycleService = resourceLifecycleService;
+    this.lifecycleDescriptions = lifecycleDescriptions;
   }
 
+  /**
+   * Every State of the Resource Lifecycle new work runs, Legacy States included, lowest Progress
+   * Order first. The endpoint names no Lifecycle, so there is no pin to read through: it describes
+   * the active version of the Global Default Family. A Lifecycle in flight reads its own labels
+   * through its pin elsewhere.
+   */
   @GetMapping(value = "/resource-lifecycle/states")
   @Operation(summary = "Retrieve metadata about all possible resource states")
   public CollectionModel<EntityModel<ResourceStateMetadataDto>> getAllStates() {
     return assembler.toCollectionModel(
-        Arrays.stream(NegotiationResourceState.class.getEnumConstants())
-            .map(resourceState -> modelMapper.map(resourceState, ResourceStateMetadataDto.class))
-            .collect(Collectors.toSet()));
+        lifecycleDescriptions.activeResourceDefinition().states().stream()
+            .map(ResourceLifecycleController::metadataOf)
+            .toList());
   }
 
+  /** One State of the same version, by its exact name. An unknown name is a 400. */
   @GetMapping(value = "/resource-lifecycle/states/{state}")
   @Operation(summary = "Retrieve metadata about all a specific resource state")
-  public EntityModel<ResourceStateMetadataDto> getState(
-      @Valid @PathVariable NegotiationResourceState state) {
-    return assembler.toModel(modelMapper.map(state, ResourceStateMetadataDto.class));
+  public EntityModel<ResourceStateMetadataDto> getState(@Valid @PathVariable String state) {
+    return assembler.toModel(
+        lifecycleDescriptions
+            .activeResourceDefinition()
+            .state(state)
+            .map(ResourceLifecycleController::metadataOf)
+            .orElseThrow(() -> new IllegalArgumentException("Unknown Resource State: " + state)));
+  }
+
+  private static ResourceStateMetadataDto metadataOf(StateDescription state) {
+    return new ResourceStateMetadataDto(
+        state.name(), state.progressOrder(), state.label(), state.description());
   }
 
   @GetMapping(value = "/resource-lifecycle/events")

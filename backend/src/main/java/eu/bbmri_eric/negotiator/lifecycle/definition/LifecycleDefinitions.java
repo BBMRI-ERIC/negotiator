@@ -1,13 +1,18 @@
 package eu.bbmri_eric.negotiator.lifecycle.definition;
 
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions.Description;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions.StateDescription;
 import eu.bbmri_eric.negotiator.lifecycle.graph.CompiledGraph;
 import eu.bbmri_eric.negotiator.lifecycle.graph.InvalidGraphException;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
- * The definition package's only public type: which Definition Version new work resolves to, and the
- * Compiled Graph of a Definition Version already pinned.
+ * The definition package's only public type: which Definition Version new work resolves to, the
+ * Compiled Graph of a Definition Version already pinned, and what its States and Events show
+ * people.
  *
  * <p>Loading rows, Definition Compilation and caching all sit behind these methods, and every other
  * type in the package is package-private. It is an interface so that Event Firing tests can use a
@@ -65,4 +70,28 @@ public interface LifecycleDefinitions {
    * @throws InvalidGraphException if any named version does not exist or cannot be compiled
    */
   Map<Long, CompiledGraph> graphsFor(Collection<Long> definitionVersionIds);
+
+  /**
+   * The State of this name in one Definition Version, as people see it. Read from the rows on every
+   * call, because a label can be edited.
+   *
+   * @return empty if that version declares no State of this name
+   */
+  Optional<Description> state(long definitionVersionId, String name);
+
+  /**
+   * The Event of this name in one Definition Version, as people see it.
+   *
+   * @return empty if that version declares no Event of this name
+   */
+  Optional<Description> event(long definitionVersionId, String name);
+
+  /**
+   * Every State of one Definition Version, lowest Progress Order first, then those with none, each
+   * group in declaration order.
+   */
+  List<StateDescription> states(long definitionVersionId);
+
+  /** Whether any Negotiation-scope Definition Version declares a State of this name. */
+  boolean anyNegotiationVersionDeclaresState(String name);
 }

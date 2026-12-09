@@ -10,8 +10,9 @@ import eu.bbmri_eric.negotiator.info_requirement.InformationRequirementService;
 import eu.bbmri_eric.negotiator.info_submission.InformationSubmissionController;
 import eu.bbmri_eric.negotiator.info_submission.InformationSubmissionService;
 import eu.bbmri_eric.negotiator.info_submission.SubmittedInformationDTO;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleRef;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationController;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.EnumBackedLifecycleCatalog;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.ResourceLifecycleService;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,7 +34,7 @@ public class ResourceWithStatusAssembler
   private final ResourceLifecycleService resourceLifecycleService;
   private final InformationRequirementService informationRequirementService;
   private final InformationSubmissionService informationSubmissionService;
-  private final EnumBackedLifecycleCatalog lifecycleCatalog;
+  private final LifecycleDescriptions lifecycleDescriptions;
   private static List<InformationRequirementDTO> requirementsCache = new ArrayList<>();
   private List<SubmittedInformationDTO> submittedInformationCache = new ArrayList<>();
 
@@ -41,11 +42,11 @@ public class ResourceWithStatusAssembler
       ResourceLifecycleService resourceLifecycleService,
       InformationRequirementService informationRequirementService,
       InformationSubmissionService informationSubmissionService,
-      EnumBackedLifecycleCatalog lifecycleCatalog) {
+      LifecycleDescriptions lifecycleDescriptions) {
     this.resourceLifecycleService = resourceLifecycleService;
     this.informationRequirementService = informationRequirementService;
     this.informationSubmissionService = informationSubmissionService;
-    this.lifecycleCatalog = lifecycleCatalog;
+    this.lifecycleDescriptions = lifecycleDescriptions;
   }
 
   @Override
@@ -159,21 +160,32 @@ public class ResourceWithStatusAssembler
       Set<String> events =
           resourceLifecycleService.getPossibleEvents(
               entity.getNegotiationId(), entity.getSourceId());
+      LifecycleDescriptions.PinnedVersion pinned =
+          lifecycleDescriptions.pinnedVersion(
+              LifecycleRef.resource(entity.getNegotiationId(), entity.getSourceId()));
       for (String event : events) {
-        addLifecycleEventLink(entity, event, links);
+        addLifecycleEventLink(entity, pinned, event, links);
       }
     } catch (Exception e) {
       log.error("Could not attach lifecycle links: " + e.getMessage());
     }
   }
 
+  /** The label comes from the Definition Version the link is pinned to, which offered the Event. */
   private void addLifecycleEventLink(
-      @NonNull ResourceWithStatusDTO entity, String event, List<Link> links) {
+      @NonNull ResourceWithStatusDTO entity,
+      LifecycleDescriptions.PinnedVersion pinned,
+      String event,
+      List<Link> links) {
     String label =
-        lifecycleCatalog.label(
-            EnumBackedLifecycleCatalog.Scope.RESOURCE,
-            EnumBackedLifecycleCatalog.Element.EVENT,
-            event);
+        pinned
+            .event(event)
+            .orElseThrow(
+                () ->
+                    new IllegalStateException(
+                        "The pinned Definition Version offered Event %s but declares none"
+                            .formatted(event)))
+            .label();
     links.add(
         linkTo(
                 methodOn(NegotiationController.class)

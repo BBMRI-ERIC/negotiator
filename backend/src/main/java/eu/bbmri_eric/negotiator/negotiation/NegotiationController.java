@@ -4,6 +4,8 @@ import eu.bbmri_eric.negotiator.common.AuthenticatedUserContext;
 import eu.bbmri_eric.negotiator.governance.resource.ResourceService;
 import eu.bbmri_eric.negotiator.governance.resource.ResourceWithStatusAssembler;
 import eu.bbmri_eric.negotiator.governance.resource.dto.ResourceWithStatusDTO;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleDescriptions;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleRef;
 import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationCreateDTO;
 import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationDTO;
 import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationEventMetadataDTO;
@@ -14,7 +16,6 @@ import eu.bbmri_eric.negotiator.negotiation.dto.NegotiationUpdateLifecycleDTO;
 import eu.bbmri_eric.negotiator.negotiation.dto.UpdateResourcesDTO;
 import eu.bbmri_eric.negotiator.negotiation.mappers.NegotiationModelAssembler;
 import eu.bbmri_eric.negotiator.negotiation.pdf.NegotiationPdfService;
-import eu.bbmri_eric.negotiator.negotiation.state_machine.EnumBackedLifecycleCatalog;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.negotiation.NegotiationLifecycleService;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.ResourceLifecycleService;
 import eu.bbmri_eric.negotiator.user.PersonService;
@@ -76,7 +77,7 @@ public class NegotiationController {
 
   private final NegotiationPdfService negotiationPdfService;
 
-  private final EnumBackedLifecycleCatalog lifecycleCatalog;
+  private final LifecycleDescriptions lifecycleDescriptions;
 
   public NegotiationController(
       NegotiationService negotiationService,
@@ -88,7 +89,7 @@ public class NegotiationController {
       NegotiationModelAssembler assembler,
       ResourceWithStatusAssembler resourceWithStatusAssembler,
       NegotiationPdfService negotiationPdfService,
-      EnumBackedLifecycleCatalog lifecycleCatalog) {
+      LifecycleDescriptions lifecycleDescriptions) {
     this.negotiationService = negotiationService;
     this.negotiationLifecycleService = negotiationLifecycleService;
     this.resourceLifecycleService = resourceLifecycleService;
@@ -98,7 +99,7 @@ public class NegotiationController {
     this.assembler = assembler;
     this.resourceWithStatusAssembler = resourceWithStatusAssembler;
     this.negotiationPdfService = negotiationPdfService;
-    this.lifecycleCatalog = lifecycleCatalog;
+    this.lifecycleDescriptions = lifecycleDescriptions;
   }
 
   @Value("${negotiator.feature-flags.pdf-export-enabled:false}")
@@ -217,7 +218,7 @@ public class NegotiationController {
       @Valid @PathVariable("event") String event,
       @RequestBody(required = false) @Nullable
           NegotiationUpdateLifecycleDTO negotiationUpdateLifecycleDTO) {
-    String eventName = lifecycleEventNamed(EnumBackedLifecycleCatalog.Scope.NEGOTIATION, event);
+    String eventName = lifecycleEventNamed(LifecycleRef.negotiation(id), event);
     String message = getOptionalComment(negotiationUpdateLifecycleDTO);
     negotiationLifecycleService.sendEvent(id, eventName, message);
     NegotiationDTO result = negotiationService.findById(id, true);
@@ -248,7 +249,7 @@ public class NegotiationController {
       @Valid @PathVariable String negotiationId,
       @Valid @PathVariable String resourceId,
       @Valid @PathVariable("event") String event) {
-    String eventName = lifecycleEventNamed(EnumBackedLifecycleCatalog.Scope.RESOURCE, event);
+    String eventName = lifecycleEventNamed(LifecycleRef.resource(negotiationId, resourceId), event);
     if (!personService.isRepresentativeOfAnyResource(
             AuthenticatedUserContext.getCurrentlyAuthenticatedUserInternalId(), List.of(resourceId))
         && !isCreator(negotiationService.findById(negotiationId, false))) {
@@ -268,29 +269,38 @@ public class NegotiationController {
    */
   @GetMapping("/negotiations/{id}/lifecycle")
   List<NegotiationEventMetadataDTO> getPossibleEvents(@Valid @PathVariable String id) {
+    LifecycleDescriptions.PinnedVersion pinned =
+        lifecycleDescriptions.pinnedVersion(LifecycleRef.negotiation(id));
     return negotiationLifecycleService.getPossibleEvents(id).stream()
-        .map(this::negotiationEventMetadata)
+        .map(event -> negotiationEventMetadata(pinned, event))
         .sorted((e1, e2) -> e1.getValue().compareTo(e2.getValue()))
         .collect(Collectors.toList());
   }
 
-  private NegotiationEventMetadataDTO negotiationEventMetadata(String event) {
-    EnumBackedLifecycleCatalog.Metadata metadata =
-        lifecycleCatalog.metadata(
-            EnumBackedLifecycleCatalog.Scope.NEGOTIATION,
-            EnumBackedLifecycleCatalog.Element.EVENT,
-            event);
-    return new NegotiationEventMetadataDTO(event, metadata.label(), metadata.description());
+  /** Read in the Definition Version the Negotiation is pinned to, which offered the Event. */
+  private NegotiationEventMetadataDTO negotiationEventMetadata(
+      LifecycleDescriptions.PinnedVersion pinned, String event) {
+    LifecycleDescriptions.Description description =
+        pinned
+            .event(event)
+            .orElseThrow(
+                () ->
+                    new IllegalStateException(
+                        "The pinned Definition Version offered Event %s but declares none"
+                            .formatted(event)));
+    return new NegotiationEventMetadataDTO(event, description.label(), description.description());
   }
 
   /**
-   * Upper-cases the Event named in a Lifecycle URL path and refuses an unknown name with an empty
-   * 400. Both handlers call it first, so an unknown Event is refused before the Required Authority
-   * check.
+   * Upper-cases the Event named in a Lifecycle URL path and refuses a name the Lifecycle's
+   * Definition Version does not declare with an empty 400. Both handlers call it first, so an
+   * unknown Event is refused before the Required Authority check, and before anything says whether
+   * the Negotiation, the Resource or the pin exists: without a pin the name is checked against the
+   * active version.
    */
-  private String lifecycleEventNamed(EnumBackedLifecycleCatalog.Scope scope, String event) {
+  private String lifecycleEventNamed(LifecycleRef lifecycle, String event) {
     String name = event.toUpperCase();
-    if (!lifecycleCatalog.nameExists(scope, EnumBackedLifecycleCatalog.Element.EVENT, name)) {
+    if (lifecycleDescriptions.eventPinnedOrActive(lifecycle, name).isEmpty()) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
     }
     return name;
