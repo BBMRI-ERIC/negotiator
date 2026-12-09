@@ -1,6 +1,7 @@
 package eu.bbmri_eric.negotiator.common.exceptions;
 
 import eu.bbmri_eric.negotiator.attachment.UnsupportedFileTypeException;
+import eu.bbmri_eric.negotiator.lifecycle.LifecycleConfigurationException;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -389,6 +390,40 @@ public class NegotiatorExceptionHandler {
   public final ProblemDetail handleIllegalStateException(IllegalStateException ex) {
     log.error("IllegalStateException occurred: ", ex);
     return fixedServerError("Internal Server Error", "An internal error occurred.");
+  }
+
+  /**
+   * The Lifecycle's configuration is broken, for example a Definition Version Pin naming a version
+   * that does not compile, or Definition Resolution that cannot name one version. Nothing the
+   * caller sends fixes it, so it is a server fault, never a refusal. This handler is closer to the
+   * type than the {@link IllegalStateException} one, so it wins for every configuration fault.
+   */
+  @ExceptionHandler(LifecycleConfigurationException.class)
+  @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+  @ApiResponse(
+      responseCode = "500",
+      description = "Lifecycle configuration error",
+      content =
+          @Content(
+              mediaType = "application/json",
+              examples =
+                  @ExampleObject(
+                      value =
+                          """
+                                  {
+                                    "type": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500",
+                                    "title": "Lifecycle configuration error",
+                                    "status": 500,
+                                    "detail": "The lifecycle configuration on the server is broken. Please contact an administrator.",
+                                    "instance": "/api/your-endpoint"
+                                  }
+                                  """)))
+  public final ProblemDetail handleLifecycleConfigurationException(
+      LifecycleConfigurationException ex) {
+    log.error("Lifecycle configuration error: ", ex);
+    return fixedServerError(
+        "Lifecycle configuration error",
+        "The lifecycle configuration on the server is broken. Please contact an administrator.");
   }
 
   /**
