@@ -37,8 +37,12 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 class StrictWiringConfigurationTest {
 
-  /** Well-formed configuration for a Guard that reads none. */
-  private static final String PARENT_STATE_OVERRIDE = "{\"requiredParentState\":\"PAUSED\"}";
+  /** Well-formed configuration that no strategy taking none would read. */
+  private static final String TERMINAL_STATES_OVERRIDE =
+      "{\"terminalStates\":[\"RESOURCE_MADE_AVAILABLE\"]}";
+
+  /** The parent States the seeded Resource definition gates on. */
+  private static final String IN_PROGRESS_ONLY = "{\"parentStates\":[\"IN_PROGRESS\"]}";
 
   /** Matches Spring Boot's mapper, not Jackson's default. */
   private static ObjectMapper lenientMapper() {
@@ -80,13 +84,13 @@ class StrictWiringConfigurationTest {
   @Test
   @DisplayName("configuration handed to a Guard that takes none is refused, naming key and blob")
   void bind_whenAGuardThatTakesNoParamsIsHandedConfiguration_isRefusedNamingKeyAndBlob() {
-    GuardRegistry registry = guardsUnderALenientMapper(new NegotiationApprovedGuard());
+    GuardRegistry registry = guardsUnderALenientMapper(new TerminalAggregationGuard());
 
     assertThatThrownBy(
-            () -> registry.bind(NegotiationApprovedGuard.TYPE_KEY, PARENT_STATE_OVERRIDE))
+            () -> registry.bind(TerminalAggregationGuard.TYPE_KEY, TERMINAL_STATES_OVERRIDE))
         .isInstanceOf(InvalidGraphException.class)
-        .hasMessageContaining(NegotiationApprovedGuard.TYPE_KEY)
-        .hasMessageContaining(PARENT_STATE_OVERRIDE);
+        .hasMessageContaining(TerminalAggregationGuard.TYPE_KEY)
+        .hasMessageContaining(TERMINAL_STATES_OVERRIDE);
   }
 
   /**
@@ -99,11 +103,11 @@ class StrictWiringConfigurationTest {
     ActionRegistry registry = actionsUnderALenientMapper(SpawnActions.startingNothing());
 
     assertThatThrownBy(
-            () -> registry.bind(SpawnResourceLifecyclesAction.TYPE_KEY, PARENT_STATE_OVERRIDE))
+            () -> registry.bind(SpawnResourceLifecyclesAction.TYPE_KEY, TERMINAL_STATES_OVERRIDE))
         .isInstanceOf(InvalidGraphException.class)
         .hasMessageContaining("Action")
         .hasMessageContaining(SpawnResourceLifecyclesAction.TYPE_KEY)
-        .hasMessageContaining(PARENT_STATE_OVERRIDE);
+        .hasMessageContaining(TERMINAL_STATES_OVERRIDE);
   }
 
   /**
@@ -116,13 +120,41 @@ class StrictWiringConfigurationTest {
   @DisplayName("a strategy that takes no params accepts every spelling of no configuration")
   void bind_whenAStrategyTakesNoParams_acceptsEverySpellingOfNoConfiguration(String paramsJson) {
     GuardStep step =
-        guardsUnderALenientMapper(new NegotiationApprovedGuard())
-            .bind(NegotiationApprovedGuard.TYPE_KEY, paramsJson);
+        guardsUnderALenientMapper(new TerminalAggregationGuard())
+            .bind(TerminalAggregationGuard.TYPE_KEY, paramsJson);
 
-    assertThat(step.typeKey()).isEqualTo(NegotiationApprovedGuard.TYPE_KEY);
+    assertThat(step.typeKey()).isEqualTo(TerminalAggregationGuard.TYPE_KEY);
   }
 
-  /** No production Guard takes params, so this uses a stand-in. */
+  /** The parent States a row names are the ones the bound Guard lets through. */
+  @Test
+  @DisplayName("parent-approval binds the parent States its Wiring row names")
+  void bind_whenParentApprovalNamesItsParentStates_gatesOnThem() {
+    GuardStep step =
+        guardsUnderALenientMapper(new NegotiationApprovedGuard())
+            .bind(NegotiationApprovedGuard.TYPE_KEY, IN_PROGRESS_ONLY);
+
+    assertThat(step.check(resourceUnder("IN_PROGRESS")).passed()).isTrue();
+    assertThat(step.check(resourceUnder("PAUSED")).passed()).isFalse();
+  }
+
+  /**
+   * Parent-approval without parent States would refuse every Resource Event, so each form of "none"
+   * fails the compile rather than every firing.
+   */
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = {"{}", "{\"parentStates\":[]}", "{\"parentStates\":[\"\"]}"})
+  @DisplayName("parent-approval naming no parent State is refused")
+  void bind_whenParentApprovalNamesNoParentState_isRefused(String paramsJson) {
+    GuardRegistry registry = guardsUnderALenientMapper(new NegotiationApprovedGuard());
+
+    assertThatThrownBy(() -> registry.bind(NegotiationApprovedGuard.TYPE_KEY, paramsJson))
+        .isInstanceOf(InvalidGraphException.class)
+        .hasMessageContaining(NegotiationApprovedGuard.TYPE_KEY);
+  }
+
+  /** A stand-in with an int property, so a misspelling cannot be mistaken for a missing list. */
   @Test
   @DisplayName("an unknown field in a Guard's configuration is refused under a lenient mapper")
   void bind_whenAFieldMatchesNoPropertyOfAGuardsDeclaredType_isRefusedUnderALenientMapper() {
@@ -172,6 +204,13 @@ class StrictWiringConfigurationTest {
     step.run(committingAbandon());
 
     assertThat(String.join(",", posts.calls)).isEqualTo(expected);
+  }
+
+  private static EvaluationContext resourceUnder(String parentState) {
+    return EvaluationContext.forResource(
+        Caller.person(101L, Set.of()),
+        Subject.resource("negotiation-1", "biobank:1:collection:1", "SUBMITTED", 101L, Set.of()),
+        parentState);
   }
 
   private static ActionContext committingAbandon() {

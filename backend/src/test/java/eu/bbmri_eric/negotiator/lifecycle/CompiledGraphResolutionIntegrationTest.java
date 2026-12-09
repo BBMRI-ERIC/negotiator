@@ -50,6 +50,7 @@ class CompiledGraphResolutionIntegrationTest {
   private static final String DEFINITION_WIDE_GUARD = "TERMINAL_AGGREGATION";
 
   private static final String TRANSITION_GUARD = "NEGOTIATION_APPROVED";
+  private static final String TRANSITION_GUARD_PARAMS = "{\"parentStates\":[\"IN_PROGRESS\"]}";
   private static final String VISIBILITY_ACTION = "SET_POST_VISIBILITY";
   private static final String VISIBILITY_PARAMS = "{\"scope\":\"BOTH\",\"enabled\":true}";
 
@@ -234,7 +235,7 @@ class CompiledGraphResolutionIntegrationTest {
     long concluding = rows.writeTransition(versionId, inProgress, conclude, concluded, "IS_ADMIN");
 
     rows.writeGuardWiring(versionId, null, DEFINITION_WIDE_GUARD, 1);
-    rows.writeGuardWiring(versionId, concluding, TRANSITION_GUARD, 1);
+    rows.writeGuardWiring(versionId, concluding, TRANSITION_GUARD, TRANSITION_GUARD_PARAMS, 1);
     rows.writeActionWiring(approving, VISIBILITY_ACTION, VISIBILITY_PARAMS, 1);
     return versionId;
   }

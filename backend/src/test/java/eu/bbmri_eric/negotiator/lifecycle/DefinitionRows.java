@@ -90,14 +90,25 @@ final class DefinitionRows {
    * @param transitionId null for a Guard that applies to every Transition of the version
    */
   void writeGuardWiring(long versionId, Long transitionId, String typeKey, int sortOrder) {
+    writeGuardWiring(versionId, transitionId, typeKey, null, sortOrder);
+  }
+
+  /**
+   * @param transitionId null for a Guard that applies to every Transition of the version
+   * @param params the row's {@code jsonb} configuration, or null for none
+   */
+  void writeGuardWiring(
+      long versionId, Long transitionId, String typeKey, String params, int sortOrder) {
     jdbc.update(
         """
-        INSERT INTO guard_wiring (lifecycle_definition_id, transition_id, type_key, sort_order)
-        VALUES (?, CAST(? AS bigint), ?, ?)
+        INSERT INTO guard_wiring (lifecycle_definition_id, transition_id, type_key, params,
+                                  sort_order)
+        VALUES (?, CAST(? AS bigint), ?, CAST(? AS jsonb), ?)
         """,
         versionId,
         transitionId,
         typeKey,
+        params,
         sortOrder);
   }
 

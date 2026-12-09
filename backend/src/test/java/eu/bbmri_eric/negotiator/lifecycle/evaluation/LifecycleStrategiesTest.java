@@ -15,6 +15,7 @@ import eu.bbmri_eric.negotiator.lifecycle.graph.EvaluationContext.Subject;
 import eu.bbmri_eric.negotiator.lifecycle.graph.InvalidGraphException;
 import eu.bbmri_eric.negotiator.lifecycle.graph.RequiredAuthority;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
@@ -44,10 +45,13 @@ class LifecycleStrategiesTest {
         parentState);
   }
 
+  private static final NegotiationApprovedGuard.Params IN_PROGRESS_ONLY =
+      new NegotiationApprovedGuard.Params(List.of("IN_PROGRESS"));
+
   @Test
-  @DisplayName("parent-approval passes while the parent Negotiation is in progress")
-  void negotiationApproved_whenTheParentIsInProgress_passes() {
-    assertThat(negotiationApproved.check(resourceUnder("IN_PROGRESS"), NoParams.INSTANCE).passed())
+  @DisplayName("parent-approval passes while the parent Negotiation is in a State its params name")
+  void negotiationApproved_whenTheParentIsInANamedState_passes() {
+    assertThat(negotiationApproved.check(resourceUnder("IN_PROGRESS"), IN_PROGRESS_ONLY).passed())
         .isTrue();
   }
 
@@ -66,24 +70,52 @@ class LifecycleStrategiesTest {
     "ABANDONED,false",
     "CONCLUDED,false"
   })
-  @DisplayName("parent-approval permits Resource work only while the parent is in progress")
+  @DisplayName("parent-approval with IN_PROGRESS permits Resource work only while in progress")
   void negotiationApproved_permitsResourceWorkOnlyWhileTheParentIsInProgress(
       String parentState, boolean expected) {
-    assertThat(negotiationApproved.check(resourceUnder(parentState), NoParams.INSTANCE).passed())
+    assertThat(negotiationApproved.check(resourceUnder(parentState), IN_PROGRESS_ONLY).passed())
+        .isEqualTo(expected);
+  }
+
+  /** The States come from the params, not from the code: a second name widens the gate. */
+  @ParameterizedTest
+  @CsvSource({"IN_PROGRESS,true", "PAUSED,true", "SUBMITTED,false"})
+  @DisplayName("parent-approval permits Resource work in every parent State its params name")
+  void negotiationApproved_permitsResourceWorkInEveryNamedParentState(
+      String parentState, boolean expected) {
+    NegotiationApprovedGuard.Params runningOrPaused =
+        new NegotiationApprovedGuard.Params(List.of("IN_PROGRESS", "PAUSED"));
+
+    assertThat(negotiationApproved.check(resourceUnder(parentState), runningOrPaused).passed())
         .isEqualTo(expected);
   }
 
   @Test
   @DisplayName("parent-approval's refusal says what the parent State was and what it needed")
   void negotiationApproved_whenRefusing_saysWhatTheParentStateWasAndWhatItNeeded() {
-    assertThat(negotiationApproved.check(resourceUnder("PAUSED"), NoParams.INSTANCE))
+    NegotiationApprovedGuard.Params runningOrPaused =
+        new NegotiationApprovedGuard.Params(List.of("IN_PROGRESS", "PAUSED"));
+
+    assertThat(negotiationApproved.check(resourceUnder("SUBMITTED"), runningOrPaused))
         .satisfies(
             verdict -> {
               assertThat(verdict.reasonCode()).isEqualTo("PARENT_NEGOTIATION_NOT_IN_PROGRESS");
               assertThat(verdict.details())
-                  .containsEntry("parentNegotiationState", "PAUSED")
-                  .containsEntry("requiredParentState", "IN_PROGRESS");
+                  .containsEntry("parentNegotiationState", "SUBMITTED")
+                  .containsEntry("requiredParentState", List.of("IN_PROGRESS", "PAUSED"));
             });
+  }
+
+  /** A gate naming no parent State would refuse every Resource Event, so it is no configuration. */
+  @Test
+  @DisplayName("parent-approval's params must name at least one parent State")
+  void negotiationApproved_paramsNamingNoParentState_areRefused() {
+    assertThatThrownBy(() -> new NegotiationApprovedGuard.Params(List.of()))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new NegotiationApprovedGuard.Params(null))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new NegotiationApprovedGuard.Params(Arrays.asList("IN_PROGRESS", " ")))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   // --- TERMINAL_AGGREGATION --------------------------------------------------------------------
