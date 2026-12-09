@@ -79,6 +79,16 @@ public class ResourceLifecycleServiceImpl implements ResourceLifecycleService {
     return getPossibleEventsForCurrentStateMachine(negotiationId, resourceId, currentState);
   }
 
+  /**
+   * The same set as {@link #getPossibleEvents}: this path lists an Event whatever its Information
+   * Requirements, so it already answers as if every one were met.
+   */
+  @Override
+  public Set<String> getPossibleEventsIfRequirementsMet(String negotiationId, String resourceId)
+      throws EntityNotFoundException {
+    return getPossibleEvents(negotiationId, resourceId);
+  }
+
   public Map<String, Object> getStateMachineDiagram() {
     Map<String, Object> diagram = new HashMap<>();
     State<String, String> initialState = stateMachine.getInitialState();

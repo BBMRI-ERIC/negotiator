@@ -67,4 +67,23 @@ public interface EventFiring {
    *     Version does not exist or does not compile
    */
   Set<String> possibleEvents(LifecycleRef lifecycle, EvaluationContext.Caller caller);
+
+  /**
+   * The Events {@code caller} could fire at this Lifecycle once every Information Requirement on
+   * them is met.
+   *
+   * <p>The same dry run as {@link #possibleEvents}, over the same assembly, with the Information
+   * Requirement stage passing for every Event. Required Authority and the Guards still leave Events
+   * out. A Requirement Hint is worth showing only for an Event in this set: the caller would be
+   * offered it once the form is on file.
+   *
+   * @throws UnstartedLifecycleException if the Resource's link carries no Definition Version Pin
+   * @throws IllegalStateException if a pinned link or a Negotiation is in no State
+   * @throws eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException if the ids name no
+   *     Negotiation, or no Resource of it
+   * @throws eu.bbmri_eric.negotiator.lifecycle.graph.InvalidGraphException if the pinned Definition
+   *     Version does not exist or does not compile
+   */
+  Set<String> possibleEventsIfRequirementsMet(
+      LifecycleRef lifecycle, EvaluationContext.Caller caller);
 }

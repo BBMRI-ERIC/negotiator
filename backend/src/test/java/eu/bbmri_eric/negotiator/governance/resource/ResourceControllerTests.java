@@ -1,9 +1,13 @@
 package eu.bbmri_eric.negotiator.governance.resource;
 
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.core.Is.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -32,11 +36,13 @@ import eu.bbmri_eric.negotiator.lifecycle.LifecycleReferences;
 import eu.bbmri_eric.negotiator.negotiation.Negotiation;
 import eu.bbmri_eric.negotiator.negotiation.NegotiationRepository;
 import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.NegotiationResourceEvent;
+import eu.bbmri_eric.negotiator.negotiation.state_machine.resource.ResourceLifecycleService;
 import eu.bbmri_eric.negotiator.util.IntegrationTest;
 import eu.bbmri_eric.negotiator.util.WithMockNegotiatorUser;
 import jakarta.transaction.Transactional;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -44,6 +50,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.security.test.context.support.WithUserDetails;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -72,6 +79,12 @@ public class ResourceControllerTests {
   @Autowired private InformationRequirementService informationRequirementService;
   @Autowired private InformationSubmissionRepository informationSubmissionRepository;
   @Autowired private InformationRequirementRepository informationRequirementRepository;
+
+  /**
+   * Real behaviour unless a test stubs it. On the Spring Statemachine path both listings return the
+   * same set, so only a stub can tell which one a Requirement Hint follows.
+   */
+  @MockitoSpyBean private ResourceLifecycleService resourceLifecycleService;
 
   @BeforeEach
   public void before() {
@@ -285,7 +298,9 @@ public class ResourceControllerTests {
         .andExpect(jsonPath("$._embedded.resources[0].organization.description").isString())
         .andExpect(jsonPath("$._embedded.resources[0].organization.contactEmail").isString())
         .andExpect(jsonPath("$._embedded.resources[0].organization.uri").isString())
-        .andExpect(jsonPath("$._embedded.resources[0]._links.requirement-1").doesNotExist())
+        .andExpect(
+            jsonPath(
+                "$._embedded.resources[0]._links.*.name", not(hasItem(endsWith(" requirement")))))
         .andExpect(
             jsonPath("$._embedded.resources[0]._links.MARK_AS_CHECKING_AVAILABILITY").isNotEmpty());
     Long requirementId =
@@ -324,15 +339,18 @@ public class ResourceControllerTests {
         .andExpect(jsonPath("$._embedded.resources[0].organization.description").isString())
         .andExpect(jsonPath("$._embedded.resources[0].organization.contactEmail").isString())
         .andExpect(jsonPath("$._embedded.resources[0].organization.uri").isString())
-        .andExpect(jsonPath("$._embedded.resources[0]._links.requirement-1").isNotEmpty())
+        .andExpect(
+            jsonPath("$._embedded.resources[0]._links.requirement-%s".formatted(requirementId))
+                .isNotEmpty())
         .andExpect(
             jsonPath("$._embedded.resources[0]._links.MARK_AS_CHECKING_AVAILABILITY").isNotEmpty());
 
     InformationRequirement informationRequirement =
         informationRequirementRepository.findById(requirementId).get();
-    informationSubmissionRepository.save(
-        new InformationSubmission(
-            informationRequirement, resource, negotiation, jsonPayload.toString()));
+    InformationSubmission submission =
+        informationSubmissionRepository.save(
+            new InformationSubmission(
+                informationRequirement, resource, negotiation, jsonPayload.toString()));
     mockMvc
         .perform(
             MockMvcRequestBuilders.get(
@@ -352,10 +370,72 @@ public class ResourceControllerTests {
         .andExpect(jsonPath("$._embedded.resources[0].organization.description").isString())
         .andExpect(jsonPath("$._embedded.resources[0].organization.contactEmail").isString())
         .andExpect(jsonPath("$._embedded.resources[0].organization.uri").isString())
-        .andExpect(jsonPath("$._embedded.resources[0]._links.submission-1").isNotEmpty())
-        .andExpect(jsonPath("$._embedded.resources[0]._links.requirement-1").doesNotExist())
+        .andExpect(
+            jsonPath("$._embedded.resources[0]._links.submission-%s".formatted(submission.getId()))
+                .isNotEmpty())
+        .andExpect(
+            jsonPath("$._embedded.resources[0]._links.requirement-%s".formatted(requirementId))
+                .doesNotExist())
         .andExpect(
             jsonPath("$._embedded.resources[0]._links.MARK_AS_CHECKING_AVAILABILITY").isNotEmpty());
+  }
+
+  @Test
+  @Transactional
+  @WithMockNegotiatorUser(authorities = "ROLE_ADMIN", id = 109L)
+  void requirementHint_followsTheEventsPossibleOnceRequirementsAreMet() throws Exception {
+    Negotiation negotiation = negotiationRepository.findAll().stream().findFirst().get();
+    String event = NegotiationResourceEvent.MARK_AS_CHECKING_AVAILABILITY.name();
+    Long requirementId =
+        informationRequirementService
+            .createInformationRequirement(
+                new InformationRequirementCreateDTO(DEFAULT_ACCESS_FORM_ID, event))
+            .getId();
+    String accessFormName = accessFormRepository.findById(DEFAULT_ACCESS_FORM_ID).get().getName();
+    doReturn(Set.of()).when(resourceLifecycleService).getPossibleEvents(anyString(), anyString());
+    doReturn(Set.of(event))
+        .when(resourceLifecycleService)
+        .getPossibleEventsIfRequirementsMet(anyString(), anyString());
+
+    String requirementLink =
+        "$._embedded.resources[0]._links.requirement-%s".formatted(requirementId);
+    mockMvc
+        .perform(
+            MockMvcRequestBuilders.get(
+                "/v3/negotiations/%s/resources".formatted(negotiation.getId())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$._embedded.resources[0]._links." + event).doesNotExist())
+        .andExpect(jsonPath(requirementLink + ".title").value(accessFormName))
+        .andExpect(jsonPath(requirementLink + ".name").value(event + " requirement"));
+  }
+
+  @Test
+  @Transactional
+  @WithMockNegotiatorUser(authorities = "ROLE_ADMIN", id = 109L)
+  void requirementHint_isOmittedForAnEventNotPossibleOnceRequirementsAreMet() throws Exception {
+    Negotiation negotiation = negotiationRepository.findAll().stream().findFirst().get();
+    String event = NegotiationResourceEvent.MARK_AS_CHECKING_AVAILABILITY.name();
+    Long requirementId =
+        informationRequirementService
+            .createInformationRequirement(
+                new InformationRequirementCreateDTO(DEFAULT_ACCESS_FORM_ID, event))
+            .getId();
+    doReturn(Set.of(event))
+        .when(resourceLifecycleService)
+        .getPossibleEvents(anyString(), anyString());
+    doReturn(Set.of())
+        .when(resourceLifecycleService)
+        .getPossibleEventsIfRequirementsMet(anyString(), anyString());
+
+    mockMvc
+        .perform(
+            MockMvcRequestBuilders.get(
+                "/v3/negotiations/%s/resources".formatted(negotiation.getId())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$._embedded.resources[0]._links." + event).isNotEmpty())
+        .andExpect(
+            jsonPath("$._embedded.resources[0]._links.requirement-%s".formatted(requirementId))
+                .doesNotExist());
   }
 
   @Test

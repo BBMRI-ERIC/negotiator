@@ -460,6 +460,47 @@ class TransitionEvaluatorTest {
         .isEqualTo(FailureCategory.UNMET_REQUIREMENT);
   }
 
+  // --- the listing as if every requirement were met --------------------------------------------
+
+  @Test
+  @DisplayName("as if requirements were met, an Event blocked only by its requirement is listed")
+  void possibleEventsIfRequirementsMet_listsAnEventBlockedOnlyByItsRequirement() {
+    requirements.blockEverything();
+
+    assertThat(evaluator.possibleEvents(graph(), contextFor(creator()))).isEmpty();
+    assertThat(evaluator.possibleEventsIfRequirementsMet(graph(), contextFor(creator())))
+        .containsExactlyInAnyOrder("ANYONE", "CREATOR_ONLY");
+  }
+
+  @Test
+  @DisplayName("as if requirements were met, Required Authority and Guards still leave Events out")
+  void possibleEventsIfRequirementsMet_stillLeavesOutWhatAuthorityOrAGuardRefuses() {
+    requirements.blockEverything();
+    CompiledGraph guarded =
+        CompiledGraph.builder(1L)
+            .initialState("OPEN")
+            .state("MOVED")
+            .transition("OPEN", "FREE", "MOVED", Set.of())
+            .transition("OPEN", "ADMIN_ONLY", "MOVED", Set.of(RequiredAuthority.IS_ADMIN))
+            .transition(
+                new CompiledTransition(
+                    "OPEN", "GUARDED", "MOVED", Set.of(), List.of(alwaysFailing("ALWAYS_NO"))))
+            .build();
+
+    assertThat(evaluator.possibleEventsIfRequirementsMet(guarded, contextFor(stranger())))
+        .containsExactly("FREE");
+  }
+
+  @Test
+  @DisplayName("listing as if requirements were met over an undeclared State throws too")
+  void possibleEventsIfRequirementsMet_whenTheVersionDoesNotDeclareTheCurrentState_throws() {
+    assertThatThrownBy(
+            () ->
+                evaluator.possibleEventsIfRequirementsMet(
+                    graph(), contextIn(UNDECLARED_STATE, admin())))
+        .isInstanceOf(InvalidGraphException.class);
+  }
+
   // --- the Guard stage ------------------------------------------------------------------------
 
   @Test

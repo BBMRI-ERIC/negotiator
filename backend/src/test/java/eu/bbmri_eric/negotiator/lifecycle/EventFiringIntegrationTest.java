@@ -385,6 +385,74 @@ class EventFiringIntegrationTest {
     assertThat(firing.possibleEvents(subject(), person(REPRESENTATIVE))).doesNotContain(CONTACT);
   }
 
+  // ---------------------------------------------------------------- Possible Events as if every
+  // requirement were met
+
+  @Test
+  @DisplayName(
+      "an Event blocked only by an unmet Requirement is possible once requirements are met")
+  void possibleEventsIfRequirementsMet_listsAnEventBlockedOnlyByAnUnmetRequirement() {
+    pinTheResourceTo(writeTheResourceFlow());
+    requireInformationFor(CONTACT);
+
+    assertThat(firing.possibleEvents(subject(), person(REPRESENTATIVE))).doesNotContain(CONTACT);
+    assertThat(firing.possibleEventsIfRequirementsMet(subject(), person(REPRESENTATIVE)))
+        .containsExactly(CONTACT);
+  }
+
+  @Test
+  @DisplayName("Required Authority and Guards still leave Events out once requirements are met")
+  void possibleEventsIfRequirementsMet_stillLeavesOutWhatAuthorityOrAGuardRefuses() {
+    pinTheResourceTo(writeTheResourceFlow());
+    requireInformationFor(ADMIN_ONLY);
+    requireInformationFor(GUARDED);
+
+    assertThat(firing.possibleEventsIfRequirementsMet(subject(), person(REPRESENTATIVE)))
+        .as("the admin-only Event fails on authority, the guarded one on its Guard")
+        .containsExactly(CONTACT);
+  }
+
+  @Test
+  @DisplayName("Possible Events once requirements are met publish nothing and run no Action")
+  void possibleEventsIfRequirementsMet_writesNothing() {
+    pinTheResourceTo(writeTheResourceFlow());
+    requireInformationFor(CONTACT);
+    int recordsBefore = lifecycleRecordsForTheResource();
+
+    firing.possibleEventsIfRequirementsMet(subject(), person(REPRESENTATIVE));
+
+    assertNothingMoved(recordsBefore);
+    assertThat(events.stream(ResourceStateChangeEvent.class)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("Possible Events once requirements are met refuse an unpinned Lifecycle by name")
+  void possibleEventsIfRequirementsMet_whenTheLifecycleIsUnpinned_isRefusedByName() {
+    writeTheResourceFlow();
+    jdbc.update(
+        "update negotiation_resource_link set lifecycle_definition_id = null"
+            + " where negotiation_id = ? and resource_id = ?",
+        NEGOTIATION,
+        RESOURCE_ROW_ID);
+
+    assertThatThrownBy(() -> firing.possibleEventsIfRequirementsMet(subject(), admin()))
+        .isInstanceOf(UnstartedLifecycleException.class)
+        .hasMessageContaining("no Definition Version Pin")
+        .hasMessageContaining(RESOURCE);
+  }
+
+  @Test
+  @DisplayName(
+      "Possible Events once requirements are met treat a pinned link in no State as broken")
+  void possibleEventsIfRequirementsMet_whenAPinnedResourceIsInNoState_isBrokenData() {
+    pinTheResourceTo(writeTheResourceFlow());
+    putTheResourceIn(null);
+
+    assertThatThrownBy(() -> firing.possibleEventsIfRequirementsMet(subject(), admin()))
+        .isExactlyInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("in no State");
+  }
+
   // ---------------------------------------------------------------- What cannot be answered
 
   @Test

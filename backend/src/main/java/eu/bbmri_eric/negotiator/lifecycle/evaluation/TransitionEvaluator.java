@@ -61,7 +61,7 @@ public final class TransitionEvaluator {
           "NO_TRANSITION_FOR_EVENT",
           Map.of("event", event, "fromState", fromState));
     }
-    return gate(edge.get(), context);
+    return gate(edge.get(), context, requirements);
   }
 
   /**
@@ -75,9 +75,30 @@ public final class TransitionEvaluator {
    *     not declare the current State
    */
   public Set<String> possibleEvents(CompiledGraph graph, EvaluationContext context) {
+    return possibleEvents(graph, context, requirements);
+  }
+
+  /**
+   * The Events a caller could fire once every Information Requirement on them is met: {@link
+   * #possibleEvents} with the Information Requirement stage passing for every Event. Required
+   * Authority and the Guards still leave Events out, so the set says which forms are worth offering
+   * this caller, not what the caller may fire now.
+   *
+   * @throws eu.bbmri_eric.negotiator.lifecycle.graph.InvalidGraphException if {@code graph} does
+   *     not declare the current State
+   */
+  public Set<String> possibleEventsIfRequirementsMet(
+      CompiledGraph graph, EvaluationContext context) {
+    return possibleEvents(graph, context, EVERY_REQUIREMENT_MET);
+  }
+
+  private Set<String> possibleEvents(
+      CompiledGraph graph,
+      EvaluationContext context,
+      InformationRequirementSatisfaction requirementStage) {
     Set<String> permitted = new LinkedHashSet<>();
     for (CompiledTransition candidate : graph.transitionsFrom(context.subject().currentState())) {
-      if (gate(candidate, context).permitted()) {
+      if (gate(candidate, context, requirementStage).permitted()) {
         permitted.add(candidate.event());
       }
     }
@@ -89,7 +110,10 @@ public final class TransitionEvaluator {
    * then Guards. It stops at the first failure, so the caller sees the earliest category that
    * failed.
    */
-  private EvaluationOutcome gate(CompiledTransition transition, EvaluationContext context) {
+  private static EvaluationOutcome gate(
+      CompiledTransition transition,
+      EvaluationContext context,
+      InformationRequirementSatisfaction requirements) {
     if (!holdsRequiredAuthority(transition.requiredAuthority(), context)) {
       return new EvaluationOutcome.Refused(
           FailureCategory.AUTHORIZATION,
@@ -159,6 +183,10 @@ public final class TransitionEvaluator {
   private static List<String> namesOf(Set<RequiredAuthority> authorities) {
     return authorities.stream().sorted().map(RequiredAuthority::name).toList();
   }
+
+  /** The Information Requirement stage as it would answer once every form is on file. */
+  private static final InformationRequirementSatisfaction EVERY_REQUIREMENT_MET =
+      (event, context) -> GuardVerdict.pass();
 
   /**
    * The granted authority on the token, as {@code isAdmin} checks it. The {@code admin} column of

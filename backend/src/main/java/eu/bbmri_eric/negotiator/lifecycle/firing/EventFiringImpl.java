@@ -65,6 +65,15 @@ class EventFiringImpl implements EventFiring {
     return evaluator.possibleEvents(assembled.graph(), assembled.context());
   }
 
+  /** Read-only for the same reason as {@link #possibleEvents}. */
+  @Override
+  @Transactional(readOnly = true)
+  public Set<String> possibleEventsIfRequirementsMet(
+      LifecycleRef lifecycle, EvaluationContext.Caller caller) {
+    AssembledEvaluation assembled = assembler.assemble(lifecycle, caller);
+    return evaluator.possibleEventsIfRequirementsMet(assembled.graph(), assembled.context());
+  }
+
   /**
    * Writes the new State and the Lifecycle Record, runs the Actions, then publishes the state
    * change, so an Action can read the State it reacts to and a failed Action publishes nothing.

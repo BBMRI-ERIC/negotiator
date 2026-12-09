@@ -25,6 +25,18 @@ public interface ResourceLifecycleService {
       throws EntityNotFoundException;
 
   /**
+   * Returns the names of the events that could be sent for this resource negotiation once every
+   * Information Requirement on them is met. A Requirement Hint is shown only for an event in this
+   * set, so a caller is never pointed at a form for an event they would not be offered anyway.
+   *
+   * @param negotiationId that is of interest
+   * @param resourceId that is of interest
+   * @return the event names, answered for the same cases as {@link #getPossibleEvents}
+   */
+  Set<String> getPossibleEventsIfRequirementsMet(String negotiationId, String resourceId)
+      throws EntityNotFoundException;
+
+  /**
    * Send an event to a particular resource negotiation
    *
    * @param event the name of the Lifecycle Event to send

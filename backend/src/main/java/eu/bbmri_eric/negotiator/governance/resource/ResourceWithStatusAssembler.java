@@ -66,7 +66,7 @@ public class ResourceWithStatusAssembler
     links.add(linkTo(ResourceController.class).withRel("resources"));
     addLifecycleLink(entity, links);
     addSubmissionLinks(entity, links);
-    addRequirementLinks(links, entity.getId());
+    addRequirementLinks(entity, links);
     return links;
   }
 
@@ -117,10 +117,18 @@ public class ResourceWithStatusAssembler
     }
   }
 
-  private void addRequirementLinks(List<Link> links, Long resourceId) {
+  /**
+   * A Requirement Hint for every requirement with no submission on file whose Event the caller
+   * would be offered once every requirement is met. It does not depend on the Event's own lifecycle
+   * link, which an unmet requirement can leave out.
+   */
+  private void addRequirementLinks(@NonNull ResourceWithStatusDTO entity, List<Link> links) {
     try {
+      Set<String> eventsOnceRequirementsAreMet =
+          resourceLifecycleService.getPossibleEventsIfRequirementsMet(
+              entity.getNegotiationId(), entity.getSourceId());
       for (InformationRequirementDTO dto : requirementsCache) {
-        addRequirementLink(links, resourceId, dto);
+        addRequirementLink(links, entity.getId(), dto, eventsOnceRequirementsAreMet);
       }
     } catch (Exception e) {
       log.error("Could not attach requirement links: " + e.getMessage());
@@ -128,15 +136,16 @@ public class ResourceWithStatusAssembler
   }
 
   private void addRequirementLink(
-      List<Link> links, Long resourceId, InformationRequirementDTO dto) {
+      List<Link> links,
+      Long resourceId,
+      InformationRequirementDTO dto,
+      Set<String> eventsOnceRequirementsAreMet) {
     if (submittedInformationCache.stream()
             .noneMatch(
                 i ->
                     i.getResourceId().equals(resourceId)
                         && i.getRequirementId().equals(dto.getId()))
-        && links.stream()
-            .anyMatch(
-                link -> link.getRel().toString().equals(dto.getForResourceEvent().toString()))) {
+        && eventsOnceRequirementsAreMet.contains(dto.getForResourceEvent())) {
       links.add(
           linkTo(methodOn(InformationRequirementController.class).findRequirementById(dto.getId()))
               .withRel("requirement-%s".formatted(dto.getId()))
