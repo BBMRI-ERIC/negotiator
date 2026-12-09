@@ -382,16 +382,25 @@ public class NegotiatorExceptionHandler {
                                     "type": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500",
                                     "title": "Internal Server Error",
                                     "status": 500,
-                                    "detail": "Specific error message goes here",
+                                    "detail": "An internal error occurred.",
                                     "instance": "/api/your-endpoint"
                                   }
                                   """)))
   public final ProblemDetail handleIllegalStateException(IllegalStateException ex) {
+    log.error("IllegalStateException occurred: ", ex);
+    return fixedServerError("Internal Server Error", "An internal error occurred.");
+  }
+
+  /**
+   * A 500 whose body is fixed text only. The exception's own message can name rows, ids and State
+   * names, so it goes to the log, never into the response.
+   */
+  private static ProblemDetail fixedServerError(String title, String detail) {
     ProblemDetail problemDetail = ProblemDetail.forStatus(HttpStatus.INTERNAL_SERVER_ERROR);
     problemDetail.setType(
         URI.create("https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500"));
-    problemDetail.setTitle("Internal Server Error");
-    problemDetail.setDetail(ex.getMessage());
+    problemDetail.setTitle(title);
+    problemDetail.setDetail(detail);
     return problemDetail;
   }
 
