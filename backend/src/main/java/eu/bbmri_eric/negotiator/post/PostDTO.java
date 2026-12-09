@@ -31,5 +31,7 @@ public class PostDTO {
 
   private PostType type = PostType.PUBLIC;
 
+  private String replyToId;
+
   @Builder.Default private List<PostTagDTO> tags = new ArrayList<>();
 }
