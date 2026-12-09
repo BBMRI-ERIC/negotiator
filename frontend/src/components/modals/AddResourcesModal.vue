@@ -14,7 +14,9 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" />
         </div>
         <div class="modal-body text-left">
-          <h5 class="text-center mb-3">Select Resources and their desired Status</h5>
+          <h5 class="text-center mb-3">
+            {{ canSetState ? 'Select Resources and their desired Status' : 'Select Resources' }}
+          </h5>
           <div class="input-group flex-nowrap">
             <input
               v-model="searchQuery"
@@ -32,7 +34,7 @@
               Selected Resources: {{ getNumberOfSelectedResources() }}
             </div>
           </div>
-          <div class="d-flex flex-row justify-content-end mb-2">
+          <div v-if="canSetState" class="d-flex flex-row justify-content-end mb-2">
             Status:
             <div class="col-3 ms-2">
               <select
@@ -123,10 +125,11 @@
   </div>
 </template>
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { Tooltip } from 'bootstrap'
 import debounce from '@popperjs/core/lib/utils/debounce'
 import { useNegotiationPageStore } from '@/store/negotiationPage'
+import { NEGOTIATION_STATUS } from '@/config/consts'
 
 const resources = ref([])
 const selectedResources = ref([])
@@ -156,7 +159,15 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
+  negotiationStatus: {
+    type: String,
+    default: undefined,
+  },
 })
+// A Resource holds a status only once its lifecycle has started, which happens at approval
+const canSetState = computed(() =>
+  [NEGOTIATION_STATUS.IN_PROGRESS, NEGOTIATION_STATUS.PAUSED].includes(props.negotiationStatus),
+)
 const store = useNegotiationPageStore()
 watch(
   () => props.shown,
@@ -194,7 +205,7 @@ const emit = defineEmits(['confirm'])
 
 async function addResources() {
   let data = { resourceIds: selectedResources.value }
-  if (selectedState.value) {
+  if (canSetState.value && selectedState.value?.value) {
     data = {
       resourceIds: selectedResources.value,
       state: selectedState.value.value,

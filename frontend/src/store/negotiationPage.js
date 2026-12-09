@@ -297,9 +297,16 @@ export const useNegotiationPageStore = defineStore('negotiationPage', () => {
       )
       if (!silent) notifications.setNotification('Resources were successfully updated')
       return response.data
-    } catch {
-      if (!silent)
-        notifications.setNotification('There was an error updating the resources', 'danger')
+    } catch (error) {
+      if (!silent) {
+        const detail = error.response?.status === 409 ? error.response.data?.detail : undefined
+        notifications.setNotification(
+          detail
+            ? `There was an error updating the resources: ${detail}`
+            : 'There was an error updating the resources',
+          'danger',
+        )
+      }
       return undefined
     }
   }

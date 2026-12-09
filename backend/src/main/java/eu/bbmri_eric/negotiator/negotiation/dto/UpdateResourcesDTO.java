@@ -26,12 +26,14 @@ public class UpdateResourcesDTO {
    *
    * <p>The default is a Well-known State name. A request that names no State gets {@code
    * SUBMITTED}, which is wrong for any Resource Definition Family that has no such State: the
-   * update then writes a name the family does not contain.
+   * update then writes a name the family does not contain. An explicit {@code null} is refused: no
+   * link may lose its State.
    */
   @Schema(
       description = "Name of the state to put the listed resources into",
       example = "RESOURCE_AVAILABLE")
   @JsonDeserialize(using = NegotiationResourceStateNameDeserializer.class)
+  @NotNull(message = "The state must not be null.")
   private String state = WellKnownResourceStates.SUBMITTED;
 
   public UpdateResourcesDTO(List<Long> resourceIds) {

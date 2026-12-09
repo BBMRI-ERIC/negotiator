@@ -2,6 +2,7 @@ package eu.bbmri_eric.negotiator.governance.resource;
 
 import eu.bbmri_eric.negotiator.common.AuthenticatedUserContext;
 import eu.bbmri_eric.negotiator.common.FilterDTO;
+import eu.bbmri_eric.negotiator.common.exceptions.ConflictStatusException;
 import eu.bbmri_eric.negotiator.common.exceptions.EntityNotFoundException;
 import eu.bbmri_eric.negotiator.common.exceptions.ForbiddenRequestException;
 import eu.bbmri_eric.negotiator.discovery.DiscoveryService;
@@ -197,6 +198,9 @@ public class ResourceServiceImpl implements ResourceService {
   private void setStatusForUpdatedResources(
       Negotiation negotiation, Set<Resource> resourcesToUpdate, String state) {
     verifyAuthForStatusUpdate(resourcesToUpdate);
+    if (isStateMachineInitialized(state)) {
+      refuseAnOverrideOnAnUnpinnedLink(negotiation, resourcesToUpdate);
+    }
     resourcesToUpdate.forEach(resource -> updateResourceStatus(negotiation, state, resource));
   }
 
@@ -214,6 +218,27 @@ public class ResourceServiceImpl implements ResourceService {
               before,
               state,
               WellKnownResourceEvents.OVERRIDE));
+    }
+  }
+
+  /**
+   * A link holds a State only once it has a Definition Version Pin, so an Override waits until the
+   * Resource Lifecycle has started: at approval, or at link time on a running Negotiation. Checked
+   * for every Resource before any is written, so a refused request publishes nothing.
+   */
+  private static void refuseAnOverrideOnAnUnpinnedLink(
+      Negotiation negotiation, Set<Resource> resourcesToUpdate) {
+    List<String> unpinned =
+        resourcesToUpdate.stream()
+            .map(Resource::getSourceId)
+            .filter(sourceId -> negotiation.getLifecycleDefinitionIdForResource(sourceId) == null)
+            .sorted()
+            .toList();
+    if (!unpinned.isEmpty()) {
+      throw new ConflictStatusException(
+          "The state of %s cannot be set before the lifecycle of the resource has started."
+                  .formatted(String.join(", ", unpinned))
+              + " The negotiation must be approved first.");
     }
   }
 

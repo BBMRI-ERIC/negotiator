@@ -190,6 +190,7 @@
                   v-if="isAddResourcesButtonVisible"
                   class="mb-1"
                   :negotiation-id="negotiationId"
+                  :negotiation-status="negotiation.status"
                   @new-resources="reloadResources()"
                 />
               </div>

@@ -76,15 +76,20 @@ class SpawnPullsTheOrchestrationTriggerIntegrationTest {
   }
 
   /**
-   * {@code negotiation-5} is SUBMITTED, with two Resources (rows 5 and 7) that have neither a pin
-   * nor a State. The admin delivers both before approving.
+   * {@code negotiation-5} is SUBMITTED, with two Resources (rows 5 and 7) that have no pin. Both
+   * already hold a delivered State, as links written before an Override needed a pin did; an
+   * Override cannot put them there any more. Approval then runs Spawn, which pins them.
    */
   @Test
   @WithMockNegotiatorUser(id = ADMIN, authorities = "ROLE_ADMIN")
   @DisplayName("Resources delivered before approval conclude the Negotiation once Spawn ran")
   void resourcesDeliveredBeforeApproval_concludeTheNegotiationOnceSpawnHasRun() {
     String negotiation = "negotiation-5";
-    override(negotiation, MADE_AVAILABLE, 5L, 7L);
+    jdbc.update(
+        "update negotiation_resource_link set current_state = ?"
+            + " where negotiation_id = ? and resource_id in (5, 7)",
+        MADE_AVAILABLE,
+        negotiation);
 
     negotiationLifecycleService.sendEvent(negotiation, "APPROVE");
 

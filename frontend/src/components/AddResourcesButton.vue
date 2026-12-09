@@ -12,6 +12,7 @@
     id="resourcesModal"
     :shown="shown"
     :negotiation-id="props.negotiationId"
+    :negotiation-status="props.negotiationStatus"
     @confirm="closeModal()"
   />
 </template>
@@ -29,6 +30,10 @@ const props = defineProps({
   negotiationId: {
     type: String,
     required: true,
+  },
+  negotiationStatus: {
+    type: String,
+    default: undefined,
   },
 })
 const emit = defineEmits(['new-resources'])
