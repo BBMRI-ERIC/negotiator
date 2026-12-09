@@ -56,16 +56,6 @@ class LifecycleReferencesRepositoryTest {
   }
 
   @Test
-  @DisplayName("a State is found by name in the active Resource version")
-  void stateIdInActiveResourceVersion_findsTheNamedState() {
-    long id = references.stateIdInActiveResourceVersion("RESOURCE_AVAILABLE");
-
-    assertThat(id).isEqualTo(stateIdIn("default-resource", "RESOURCE_AVAILABLE"));
-    assertThat(references.state(id))
-        .isEqualTo(new NamedState("RESOURCE_AVAILABLE", "Resource Available"));
-  }
-
-  @Test
   @DisplayName("a State name the version does not declare is a broken configuration")
   void stateId_forAnUndeclaredName_throws() {
     long version = activeVersionOf("default-negotiation");

@@ -35,15 +35,6 @@ public interface LifecycleReferences {
   long stateId(long definitionVersionId, String stateName);
 
   /**
-   * The row id of the State named {@code stateName} in the active Definition Version of the
-   * Resource's family, for a Record on an Unstarted Lifecycle, which has no pin to look in. The
-   * State names history only: nothing is pinned.
-   *
-   * @throws IllegalStateException if that version declares no State of that name
-   */
-  long stateIdInActiveResourceVersion(String stateName);
-
-  /**
    * The name and label of the State with this row id, as they are now, so editing a label changes
    * past timeline text.
    *

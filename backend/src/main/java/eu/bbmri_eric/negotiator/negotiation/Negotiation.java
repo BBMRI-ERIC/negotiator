@@ -266,15 +266,14 @@ public class Negotiation extends AuditEntity {
    * Sets the current state for a liked Resource, naming the State as a string, and appends its
    * Lifecycle Record, except on arriving at {@code SUBMITTED}.
    *
-   * <p>The Record references the State in the Resource's pinned Definition Version. A Resource with
-   * no pin, an Unstarted Lifecycle that an Override writes a State onto, gets a Record referencing
-   * the State in the active version instead. That names the State for history only: the Resource
-   * stays unpinned.
+   * <p>The Record references the State in the Resource's pinned Definition Version. A link holds a
+   * State only once it is pinned, so a Record on a link with no pin is a broken invariant.
    *
    * @param resourceId the source/external ID of the Resource. Not the internal ID!
    * @param state the name of the State to be set.
    * @param lifecycle finds the State the Record references
-   * @throws IllegalStateException if the version looked in declares no State of that name
+   * @throws IllegalStateException if the link has no Definition Version Pin, or its version
+   *     declares no State of that name
    */
   public void setStateForResource(String resourceId, String state, LifecycleReferences lifecycle) {
     NegotiationResourceLink link = linkFor(resourceId);
@@ -291,10 +290,12 @@ public class Negotiation extends AuditEntity {
   private void appendResourceRecord(
       NegotiationResourceLink link, String state, LifecycleReferences lifecycle) {
     Long pin = link.getLifecycleDefinitionId();
-    long reached =
-        pin != null
-            ? lifecycle.stateId(pin, state)
-            : lifecycle.stateIdInActiveResourceVersion(state);
+    if (pin == null) {
+      throw new IllegalStateException(
+          "Resource %s of Negotiation %s has no Definition Version Pin, so it cannot reach %s"
+              .formatted(link.getResource().getSourceId(), getId(), state));
+    }
+    long reached = lifecycle.stateId(pin, state);
     NegotiationResourceLifecycleRecord record =
         NegotiationResourceLifecycleRecord.reaching(link.getResource(), reached);
     record.setCreationDate(LocalDateTime.now());

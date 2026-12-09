@@ -84,6 +84,18 @@ public class NegotiationTest {
   }
 
   @Test
+  void setResourceState_unpinnedLink_isRefusedAndLeavesTheLink() {
+    Negotiation negotiation = Negotiation.builder().build();
+    Resource resource = new Resource();
+    resource.setSourceId("fancyId");
+    negotiation.addResource(resource);
+    assertThrows(
+        IllegalStateException.class,
+        () -> negotiation.setStateForResource("fancyId", "RESOURCE_AVAILABLE", states));
+    assertNull(negotiation.getCurrentStateForResource("fancyId"));
+  }
+
+  @Test
   void newNegotiationCurrentState_hasNoDefaultValue() {
     assertNull(Negotiation.builder().build().getCurrentState());
   }

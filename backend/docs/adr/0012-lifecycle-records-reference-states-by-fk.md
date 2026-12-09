@@ -22,14 +22,3 @@ The current State remains a name resolved within the Definition Version Pin. Nam
 ## Consequences
 
 History consumers must resolve State references rather than read stored names.
-
-## Addendum: Records on an Unstarted Lifecycle
-
-An Override Event can write a State onto an Unstarted Lifecycle, a link with no Definition Version Pin, and every Override Event writes a Lifecycle Record. Such a Record references the same-named State in the active Definition Version of the Resource's resolved family. It is the rule the State listings adopt for a link with no pin once they read the Compiled Graph: pinned, else active. At the cutover it also reaches the same State as the backfill, which resolves every existing Record in v1, then the only and active version. The reference names the State for history only. It does not start the Lifecycle, and the Override Event still never pins. If that version has no State of that name, the configuration is broken and the request fails with a server error.
-
-A consequence: history on an unpinned link cannot be read through a pin. Its Records name States in whichever version was active when each was written.
-
-### Considered options
-
-- Write no Record for an Override on an Unstarted Lifecycle. We rejected it because the change would vanish from history.
-- Have the Override pin the link. We rejected it because a pin starts a Lifecycle, and an Override is not a move through the graph: the link would look started before Spawn has run.

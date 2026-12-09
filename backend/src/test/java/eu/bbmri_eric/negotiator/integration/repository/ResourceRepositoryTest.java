@@ -191,9 +191,8 @@ public class ResourceRepositoryTest {
             .publicPostsEnabled(false)
             .payload(payload)
             .build();
-    negotiation.setStateForResource(res1.getSourceId(), "SUBMITTED", lifecycleReferences());
-    negotiation.setStateForResource(
-        res2.getSourceId(), "REPRESENTATIVE_CONTACTED", lifecycleReferences());
+    setResourceState(negotiation, res1.getSourceId(), "SUBMITTED");
+    setResourceState(negotiation, res2.getSourceId(), "REPRESENTATIVE_CONTACTED");
     negotiation = negotiationRepository.save(negotiation);
 
     List<ResourceViewDTO> resources = resourceRepository.findByNegotiation(negotiation.getId());
@@ -211,6 +210,17 @@ public class ResourceRepositoryTest {
     assertEquals(res2.getContactEmail(), resources.get(1).getContactEmail());
     assertEquals(res2.getUri(), resources.get(1).getUri());
     assertEquals("REPRESENTATIVE_CONTACTED", resources.get(1).getCurrentState());
+  }
+
+  /**
+   * Writes a Resource State as a started Lifecycle holds it: a link holds a State only once it is
+   * pinned, so an unpinned link is pinned to the active Resource version first, as Spawn would.
+   */
+  private void setResourceState(Negotiation negotiation, String sourceId, String state) {
+    if (negotiation.getLifecycleDefinitionIdForResource(sourceId) == null) {
+      negotiation.pinResource(sourceId, SeededLifecycle.resourceVersion(entityManager));
+    }
+    negotiation.setStateForResource(sourceId, state, lifecycleReferences());
   }
 
   private LifecycleReferences lifecycleReferences() {

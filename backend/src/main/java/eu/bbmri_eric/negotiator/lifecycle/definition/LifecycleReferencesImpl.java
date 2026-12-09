@@ -43,11 +43,6 @@ class LifecycleReferencesImpl implements LifecycleReferences {
   }
 
   @Override
-  public long stateIdInActiveResourceVersion(String stateName) {
-    return stateId(resolution.resolveForResource(), stateName);
-  }
-
-  @Override
   public NamedState state(long stateId) {
     return states
         .findById(stateId)

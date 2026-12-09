@@ -68,11 +68,6 @@ public final class SeededLifecycle {
       }
 
       @Override
-      public long stateIdInActiveResourceVersion(String stateName) {
-        return stateId(resourceVersion(entityManager), stateName);
-      }
-
-      @Override
       public NamedState state(long stateId) {
         Object[] row =
             (Object[])

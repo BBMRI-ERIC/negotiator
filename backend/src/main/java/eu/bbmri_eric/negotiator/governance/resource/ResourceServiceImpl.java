@@ -204,10 +204,18 @@ public class ResourceServiceImpl implements ResourceService {
     resourcesToUpdate.forEach(resource -> updateResourceStatus(negotiation, state, resource));
   }
 
+  /**
+   * Writes the requested State onto one link. A link with no State and a request without an
+   * Override gets {@code SUBMITTED}, but only once it is pinned: a link holds a State only once its
+   * Resource Lifecycle has started, so one added before approval stays without a State and Spawn
+   * starts it with the others.
+   */
   private void updateResourceStatus(Negotiation negotiation, String state, Resource resource) {
     String before = negotiation.getCurrentStateForResource(resource.getSourceId());
     if (isUninitialized(state, before)) {
-      negotiation.setStateForResource(resource.getSourceId(), state, lifecycleReferences);
+      if (isPinned(negotiation, resource)) {
+        negotiation.setStateForResource(resource.getSourceId(), state, lifecycleReferences);
+      }
     } else if (isStateMachineInitialized(state)) {
       negotiation.setStateForResource(resource.getSourceId(), state, lifecycleReferences);
       applicationEventPublisher.publishEvent(
@@ -231,7 +239,7 @@ public class ResourceServiceImpl implements ResourceService {
     List<String> unpinned =
         resourcesToUpdate.stream()
             .map(Resource::getSourceId)
-            .filter(sourceId -> negotiation.getLifecycleDefinitionIdForResource(sourceId) == null)
+            .filter(sourceId -> !isPinned(negotiation, sourceId))
             .sorted()
             .toList();
     if (!unpinned.isEmpty()) {
@@ -240,6 +248,14 @@ public class ResourceServiceImpl implements ResourceService {
                   .formatted(String.join(", ", unpinned))
               + " The negotiation must be approved first.");
     }
+  }
+
+  private static boolean isPinned(Negotiation negotiation, Resource resource) {
+    return isPinned(negotiation, resource.getSourceId());
+  }
+
+  private static boolean isPinned(Negotiation negotiation, String sourceId) {
+    return negotiation.getLifecycleDefinitionIdForResource(sourceId) != null;
   }
 
   private void verifyAuthForStatusUpdate(Set<Resource> resourcesToUpdate) {

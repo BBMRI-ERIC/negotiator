@@ -373,8 +373,7 @@ public class NegotiationRepositoryTest {
     saveNegotiation();
     Negotiation negotiation = negotiationRepository.findAll().get(0);
     negotiation.setCurrentState("IN_PROGRESS", lifecycleReferences());
-    negotiation.setStateForResource(
-        resource.getSourceId(), "REPRESENTATIVE_CONTACTED", lifecycleReferences());
+    setResourceState(negotiation, resource.getSourceId(), "REPRESENTATIVE_CONTACTED");
     assertEquals(1, negotiationRepository.count());
     assertEquals(
         1,
@@ -393,14 +392,12 @@ public class NegotiationRepositoryTest {
         1,
         networkRepository.countIgnoredForNetwork(
             LocalDate.now().minusYears(1), LocalDate.now(), network.getId()));
-    negotiation.setStateForResource(
-        resource.getSourceId(), "REPRESENTATIVE_UNREACHABLE", lifecycleReferences());
+    setResourceState(negotiation, resource.getSourceId(), "REPRESENTATIVE_UNREACHABLE");
     assertEquals(
         1,
         networkRepository.countIgnoredForNetwork(
             LocalDate.now().minusYears(1), LocalDate.now(), network.getId()));
-    negotiation.setStateForResource(
-        resource.getSourceId(), "RESOURCE_UNAVAILABLE", lifecycleReferences());
+    setResourceState(negotiation, resource.getSourceId(), "RESOURCE_UNAVAILABLE");
     assertEquals(
         0,
         networkRepository.countIgnoredForNetwork(
@@ -412,8 +409,7 @@ public class NegotiationRepositoryTest {
     saveNegotiation();
     Negotiation negotiation = negotiationRepository.findAll().get(0);
     negotiation.setCurrentState("IN_PROGRESS", lifecycleReferences());
-    negotiation.setStateForResource(
-        resource.getSourceId(), "REPRESENTATIVE_CONTACTED", lifecycleReferences());
+    setResourceState(negotiation, resource.getSourceId(), "REPRESENTATIVE_CONTACTED");
     Resource resource2 =
         resourceRepository.save(
             Resource.builder()
@@ -426,8 +422,7 @@ public class NegotiationRepositoryTest {
                 .build());
     network.addResource(resource2);
     negotiation.addResource(resource2);
-    negotiation.setStateForResource(
-        resource2.getSourceId(), "RESOURCE_UNAVAILABLE", lifecycleReferences());
+    setResourceState(negotiation, resource2.getSourceId(), "RESOURCE_UNAVAILABLE");
     assertEquals(
         1,
         networkRepository.countIgnoredForNetwork(
@@ -440,10 +435,8 @@ public class NegotiationRepositoryTest {
     Negotiation negotiation = negotiationRepository.findAll().get(0);
     negotiation.setCreationDate(LocalDateTime.now().minusDays(10));
     negotiation.setCurrentState("IN_PROGRESS", lifecycleReferences());
-    negotiation.setStateForResource(
-        resource.getSourceId(), "REPRESENTATIVE_CONTACTED", lifecycleReferences());
-    negotiation.setStateForResource(
-        resource.getSourceId(), "CHECKING_AVAILABILITY", lifecycleReferences());
+    setResourceState(negotiation, resource.getSourceId(), "REPRESENTATIVE_CONTACTED");
+    setResourceState(negotiation, resource.getSourceId(), "CHECKING_AVAILABILITY");
     assertEquals(
         10,
         networkRepository.getMedianResponseForNetwork(
@@ -457,8 +450,7 @@ public class NegotiationRepositoryTest {
     Negotiation negotiation = negotiationRepository.findAll().get(0);
     negotiation.setCreationDate(LocalDateTime.now().minusDays(10));
     negotiation.setCurrentState("IN_PROGRESS", lifecycleReferences());
-    negotiation.setStateForResource(
-        resource.getSourceId(), "RESOURCE_MADE_AVAILABLE", lifecycleReferences());
+    setResourceState(negotiation, resource.getSourceId(), "RESOURCE_MADE_AVAILABLE");
     Resource resource2 =
         resourceRepository.save(
             Resource.builder()
@@ -471,8 +463,7 @@ public class NegotiationRepositoryTest {
                 .build());
     network.addResource(resource2);
     negotiation.addResource(resource2);
-    negotiation.setStateForResource(
-        resource2.getSourceId(), "RESOURCE_UNAVAILABLE", lifecycleReferences());
+    setResourceState(negotiation, resource2.getSourceId(), "RESOURCE_UNAVAILABLE");
     assertEquals(
         1,
         networkRepository.getNumberOfSuccessfulNegotiationsForNetwork(
@@ -486,8 +477,7 @@ public class NegotiationRepositoryTest {
     Negotiation negotiation = negotiationRepository.findAll().get(0);
     negotiation.setCreationDate(LocalDateTime.now().minusDays(10));
     negotiation.setCurrentState("IN_PROGRESS", lifecycleReferences());
-    negotiation.setStateForResource(
-        resource.getSourceId(), "RESOURCE_MADE_AVAILABLE", lifecycleReferences());
+    setResourceState(negotiation, resource.getSourceId(), "RESOURCE_MADE_AVAILABLE");
     Resource resource2 =
         resourceRepository.save(
             Resource.builder()
@@ -500,8 +490,7 @@ public class NegotiationRepositoryTest {
                 .build());
     network.addResource(resource2);
     negotiation.addResource(resource2);
-    negotiation.setStateForResource(
-        resource2.getSourceId(), "RESOURCE_UNAVAILABLE", lifecycleReferences());
+    setResourceState(negotiation, resource2.getSourceId(), "RESOURCE_UNAVAILABLE");
     assertEquals(
         1,
         networkRepository.getNumberOfSuccessfulNegotiationsForNetwork(
@@ -540,8 +529,7 @@ public class NegotiationRepositoryTest {
     Negotiation negotiation = negotiationRepository.findAll().get(0);
     negotiation.setCreationDate(LocalDateTime.now().minusDays(10));
     negotiation.setCurrentState("IN_PROGRESS", lifecycleReferences());
-    negotiation.setStateForResource(
-        resource.getSourceId(), "RESOURCE_MADE_AVAILABLE", lifecycleReferences());
+    setResourceState(negotiation, resource.getSourceId(), "RESOURCE_MADE_AVAILABLE");
     negotiation.getNegotiationResourceLifecycleRecords().iterator().next().setCreatedBy(person);
     assertEquals(
         1,
@@ -579,8 +567,7 @@ public class NegotiationRepositoryTest {
     negotiation = negotiationRepository.findAll().get(0);
     negotiation.setCreationDate(LocalDateTime.now().minusDays(10));
     negotiation.setCurrentState("IN_PROGRESS", lifecycleReferences());
-    negotiation.setStateForResource(
-        resource.getSourceId(), "RESOURCE_MADE_AVAILABLE", lifecycleReferences());
+    setResourceState(negotiation, resource.getSourceId(), "RESOURCE_MADE_AVAILABLE");
     negotiation.getNegotiationResourceLifecycleRecords().iterator().next().setCreatedBy(person);
     assertEquals(
         1,
@@ -631,6 +618,17 @@ public class NegotiationRepositoryTest {
             .email("test@test.com")
             .resources(new HashSet<>())
             .build());
+  }
+
+  /**
+   * Writes a Resource State as a started Lifecycle holds it: a link holds a State only once it is
+   * pinned, so an unpinned link is pinned to the active Resource version first, as Spawn would.
+   */
+  private void setResourceState(Negotiation negotiation, String sourceId, String state) {
+    if (negotiation.getLifecycleDefinitionIdForResource(sourceId) == null) {
+      negotiation.pinResource(sourceId, SeededLifecycle.resourceVersion(entityManager));
+    }
+    negotiation.setStateForResource(sourceId, state, lifecycleReferences());
   }
 
   private LifecycleReferences lifecycleReferences() {
