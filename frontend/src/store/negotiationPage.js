@@ -385,6 +385,20 @@ export const useNegotiationPageStore = defineStore('negotiationPage', () => {
     }
   }
 
+  // Returns null on failure so callers can keep the list they already have
+  async function retrieveCollaborators(negotiationId) {
+    try {
+      const response = await axios.get(
+        `${apiPaths.NEGOTIATION_PATH}/${negotiationId}/collaborators`,
+        { headers: getBearerHeaders() },
+      )
+      return Array.isArray(response.data) ? response.data : (response.data?._embedded?.users ?? [])
+    } catch (error) {
+      console.error('Failed to fetch collaborators:', error)
+      return null
+    }
+  }
+
   return {
     updateNegotiationStatus,
     retrievePossibleEvents,
@@ -409,5 +423,6 @@ export const useNegotiationPageStore = defineStore('negotiationPage', () => {
     deleteNegotiation,
     retrieveNegotiationPDF,
     retrieveNegotiationTimeline,
+    retrieveCollaborators,
   }
 })

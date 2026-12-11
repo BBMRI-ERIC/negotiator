@@ -14,11 +14,11 @@
     <select
       id="recipient"
       v-model="channelId"
-      class="form-select w-50 mb-3 mt-2"
+      class="form-select form-select-sm w-50 mb-3 mt-2"
       :style="{ color: uiConfiguration.primaryTextColor }"
     >
       <option disabled selected value="">-- Select channel --</option>
-      <option value="public">Request-wide</option>
+      <option value="public">Everyone in this request</option>
       <optgroup label="1:1 channels">
         <option
           v-for="recipient in recipients"
@@ -56,10 +56,3 @@ defineProps({
 
 const channelId = defineModel('channelId', { type: String, default: '' })
 </script>
-
-<style scoped>
-.form-select {
-  font-size: 1rem; /* Matches typical Bootstrap form-control size */
-  padding: 0.375rem 2.25rem 0.375rem 0.75rem; /* Matches Bootstrap form-select padding */
-}
-</style>

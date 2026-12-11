@@ -1,7 +1,9 @@
 <template>
-  <div>
-    <h5 :style="{ color: uiConfiguration.primaryTextColor }">Send a message</h5>
-    <form class="border rounded mb-4 p-2" @submit.prevent="sendMessage">
+  <div
+    class="message-form-container border-top"
+    :style="{ 'background-color': uiConfiguration.appBackgroundColor }"
+  >
+    <form @submit.prevent="sendMessage">
       <ChannelSelector
         v-model:channel-id="channelId"
         :selected-channel-name="selectedChannelName"
@@ -169,9 +171,10 @@ const readyToSend = computed(() => {
 
 const selectedChannelName = computed(() => {
   if (!channelId.value) return ''
-  if (channelId.value === 'public') return 'Request-wide'
+  if (channelId.value === 'public') return 'Everyone in this request'
   const recipient = props.recipients.find((r) => r.id === channelId.value)
-  return recipient ? `1:1 · Author & ${recipient.name}` : '1:1 · Author & Unknown'
+  // Same wording as the channel's option in the dropdown; the badge's lock icon marks it as 1:1
+  return `Author & ${recipient ? recipient.name : 'Unknown'}`
 })
 
 const channelVisibilityMessage = computed(() => {
@@ -234,6 +237,15 @@ async function sendMessage() {
 </script>
 
 <style scoped>
+/* Keeps the form at the bottom of the screen while scrolling through the messages above it.
+   The background hides the messages scrolling behind it; the inline style sets the theme color. */
+.message-form-container {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding-top: 0.5rem;
+  background-color: var(--bs-body-bg);
+}
 .btn-attachment {
   position: relative;
   overflow: hidden;

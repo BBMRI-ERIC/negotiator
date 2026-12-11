@@ -10,7 +10,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { formatTimestampToLocalDateTime } from '@/composables/utils'
+import { formatTimestampToLocalDateTime, toLocalMoment } from '@/composables/utils'
 
 const props = defineProps({
   value: {
@@ -27,7 +27,7 @@ const props = defineProps({
   },
   format: {
     type: String,
-    default: '', // Optionally allow custom format in the future
+    default: '', // A moment.js format such as 'HH:mm'; empty uses DD.MM.YYYY HH:mm
   },
   muted: {
     type: Boolean,
@@ -36,8 +36,10 @@ const props = defineProps({
 })
 
 const formattedDate = computed(() => {
-  // You can extend this to support custom formats if needed
-  return props.value ? formatTimestampToLocalDateTime(props.value) : 'Unknown date'
+  if (!props.value) return 'Unknown date'
+  return props.format
+    ? toLocalMoment(props.value).format(props.format)
+    : formatTimestampToLocalDateTime(props.value)
 })
 
 const fullDate = computed(() => {
@@ -58,6 +60,6 @@ const customStyle = computed(() => props.style)
 
 .ui-timestamp--muted {
   color: #3c3c3d;
-  opacity: 0.7;
+  opacity: 0.8;
 }
 </style>
