@@ -12,7 +12,10 @@
       <UiBadge v-if="badgeText" :class="`bg-${badgeType} rounded-pill`">{{ badgeText }}</UiBadge>
     </a>
 
-    <DownloadingSpinner ref="downloadingSpinner" />
+    <!-- Teleported so the spinner still shows when this button sits in a dropdown that closes on click -->
+    <Teleport to="body">
+      <DownloadingSpinner ref="downloadingSpinner" />
+    </Teleport>
   </div>
 </template>
 

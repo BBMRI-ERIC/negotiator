@@ -34,234 +34,277 @@
       @confirm="updateOrganizationStatus"
     />
     <div class="row mt-4">
-      <div class="row-col-2">
+      <!-- Wrapping flex row: title + actions, then the draft notice, then status + meta line -->
+      <div class="row-col-2 d-flex flex-wrap align-items-center column-gap-3">
         <h1
-          class="fw-bold v-step-negotiation-0"
+          class="fw-bold v-step-negotiation-0 negotiation-heading"
           :style="{ color: uiConfiguration.primaryTextColor, textTransform: 'uppercase' }"
         >
           <NegotiationTitle :title="getNegotiationTitle(negotiation?.payload)" :lines="2" />
         </h1>
+        <NegotiationActions
+          class="mb-2"
+          :negotiation="negotiation"
+          :possible-events="possibleEvents"
+          :ui-configuration="uiConfiguration"
+          :can-delete="canDelete"
+          :is-admin="isAdmin"
+          @assign-status="assignStatus"
+          @download-attachment-from-link="downloadAttachmentFromLink"
+          @collaborator-added="loadCollaborators()"
+        />
         <p
           v-if="negotiation.status === 'DRAFT'"
-          class="fw-bold alert alert-light"
+          class="fw-bold alert alert-light w-100"
           :style="{ color: uiConfiguration.primaryTextColor }"
         >
           This Negotiation is currently saved as a draft. Please review and edit the information
           below to ensure accuracy and completeness before publishing.
         </p>
-        <UiBadge
-          :class="getBadgeColor(negotiation.status) + ' py-2'"
-          :icon="getBadgeIcon(negotiation.status)"
-        >
-          {{ negotiation ? transformStatus(negotiation.status) : '' }}
-        </UiBadge>
-      </div>
-      <div class="col-12 col-md-8 order-2 order-md-1">
-        <ul class="list-group list-group-flush rounded border px-3 my-3 v-step-negotiation-1">
-          <li
-            v-for="(element, key) in negotiation.payload"
-            :key="element"
-            class="list-group-item p-3"
+        <!-- Full width, so status + meta always start their own row under the title and actions -->
+        <div class="w-100 d-flex flex-wrap align-items-center column-gap-3 row-gap-1">
+          <UiBadge
+            :class="getBadgeColor(negotiation.status) + ' py-2 v-step-negotiation-6'"
+            :icon="getBadgeIcon(negotiation.status)"
+            data-test="negotiation-status-badge"
           >
-            <div
-              v-if="negotiation?._links?.Update && Object.keys(negotiation.payload)[0] === key"
-              class="position-absolute top-0 end-0 mt-2"
+            {{ negotiation ? transformStatus(negotiation.status) : '' }}
+          </UiBadge>
+          <NegotiationDetails
+            class="v-step-negotiation-3"
+            data-test="negotiation-meta"
+            :negotiation="negotiation"
+            :author="author"
+            :collaborators="collaborators"
+            :ui-configuration="uiConfiguration"
+            :is-admin="isAdmin"
+            @collaborator-removed="loadCollaborators()"
+            @update-display-id="updateDisplayId"
+          />
+        </div>
+      </div>
+      <div class="col-12 col-lg-8">
+        <div
+          class="rounded border my-3 v-step-negotiation-1"
+          :style="{
+            '--tab-color': uiConfiguration.secondaryTextColor,
+            '--tab-active-color': uiConfiguration.primaryTextColor,
+          }"
+        >
+          <div class="d-flex align-items-end border-bottom px-3 pt-1">
+            <ul
+              class="nav nav-tabs negotiation-tabs flex-nowrap border-bottom-0 flex-grow-1"
+              role="tablist"
             >
-              <button
-                type="button"
-                class="btn status-box cursor-pointer"
-                data-bs-toggle="modal"
-                data-bs-target="#negotiationUpdateModal"
-              >
-                Edit <i class="bi bi-pencil-square cursor-pointer" />
-              </button>
-            </div>
-            <span class="fs-5 fw-bold mt-3" :style="{ color: uiConfiguration.primaryTextColor }">
-              {{ transformDashToSpace(key).toUpperCase() }}</span
-            >
-            <div v-for="(subelement, subelementkey) in element" :key="subelement" class="mt-3">
-              <div class="me-2 fw-bold" :style="{ color: uiConfiguration.secondaryTextColor }">
-                {{ transformDashToSpace(subelementkey) }}
-              </div>
-              <span
-                v-if="isAttachment(subelement)"
-                :style="{ color: uiConfiguration.secondaryTextColor }"
-              >
-                <span v-if="subelement.name" class="d-flex col">
-                  <span class="text-truncate" :title="subelement.name">{{ subelement.name }}</span>
-                  <i
-                    v-if="isAttachment(subelement)"
-                    class="bi bi-download ms-1 cursor-pointer"
-                    @click.prevent="downloadAttachment(subelement.id, subelement.name)"
-                  />
-                </span>
-                <span v-else>
-                  <div v-for="(choice, index) in subelement" :key="index">
-                    {{ choice }}
-                  </div>
-                </span>
-              </span>
-              <TruncatedText
-                v-else
-                class="text-break"
-                :style="{ color: uiConfiguration.secondaryTextColor, whiteSpace: 'pre-wrap' }"
-                >{{ translateTrueFalse(subelement) }}
-              </TruncatedText>
-            </div>
-          </li>
-          <li class="list-group-item p-3">
-            <span
-              class="fs-5 fw-bold mt-3 mb-3"
-              :style="{ color: uiConfiguration.primaryTextColor }"
-            >
-              ATTACHMENTS
-            </span>
-            <NegotiationAttachment
-              v-for="attachment in attachments"
-              :id="attachment.id"
-              :key="attachment.id"
-              class="mb-2"
-              :name="attachment.name"
-              :size="attachment.size"
-              :content-type="attachment.contentType"
-              :is-downloading="downloadingAttachments.has(attachment.id)"
-              @download="downloadAttachment(attachment.id, attachment.name)"
-            />
-          </li>
-          <li class="list-group-item p-3">
-            <div class="d-flex flex-row mb-3 justify-content-between" style="min-height: 38px">
-              <div
-                data-bs-toggle="collapse"
-                data-bs-target="#requestsHumanReadable"
-                aria-controls="requestsHumanReadable"
-                aria-expanded="true"
-                type="button"
-              >
-                <span
-                  class="fs-5 fw-bold mt-3"
-                  :style="{ color: uiConfiguration.primaryTextColor }"
-                >
-                  <i class="bi bi-diagram-3" />
-                  SEARCH PARAMETERS
-                </span>
-              </div>
-              <div
-                data-bs-toggle="collapse"
-                data-bs-target="#requestsHumanReadable"
-                aria-controls="requestsHumanReadable"
-                aria-expanded="false"
-                type="button"
-                class="collections-header justify-content-end pt-1"
-              >
-                <i class="bi bi-chevron-down" />
-                <i class="bi bi-chevron-up" />
-              </div>
-            </div>
-            <div id="requestsHumanReadable" class="collapse">
-              <pre v-if="negotiation?.humanReadable">{{ negotiation?.humanReadable }}</pre>
-              <pre v-else class="text-muted"> There are no data available </pre>
-            </div>
-          </li>
-          <li class="list-group-item p-3">
-            <div class="d-flex flex-row mb-3 justify-content-between">
-              <div class="d-flex flex-row">
-                <div
-                  data-bs-toggle="collapse"
-                  data-bs-target="#resourcesList"
-                  aria-controls="resourcesList"
-                  aria-expanded="true"
+              <li v-for="tab in tabs" :key="tab.id" class="nav-item" role="presentation">
+                <button
+                  :id="`negotiation-tab-${tab.id}`"
                   type="button"
-                  title="The term Resource is abstract and can for example refer to biological samples, datasets or a service such as sequencing."
+                  class="nav-link fw-bold"
+                  :class="{ active: activeTab === tab.id }"
+                  role="tab"
+                  :aria-selected="activeTab === tab.id"
+                  :aria-controls="`negotiation-tab-pane-${tab.id}`"
+                  :data-test="`negotiation-tab-${tab.id}`"
+                  @click="selectTab(tab.id)"
                 >
-                  <span
-                    class="fs-5 fw-bold mt-3"
-                    :style="{ color: uiConfiguration.primaryTextColor }"
-                  >
-                    <i class="bi bi-buildings mx-2" />
-                    {{ $t('negotiationPage.organisations', Object.keys(organizationsById).length) }}
-                    ({{ Object.keys(organizationsById).length }}) |
-                    <i class="bi bi-box-seam" />
-                    {{ $t('negotiationPage.resources', numberOfResources) }} ({{
-                      numberOfResources
-                    }})
-                  </span>
+                  {{ tab.label }}
+                </button>
+              </li>
+            </ul>
+            <button
+              v-if="negotiation?._links?.Update"
+              type="button"
+              class="btn status-box cursor-pointer flex-shrink-0 mb-2 ms-2"
+              data-bs-toggle="modal"
+              data-bs-target="#negotiationUpdateModal"
+            >
+              Edit <i class="bi bi-pencil-square cursor-pointer" />
+            </button>
+          </div>
+          <div class="tab-content px-3 pb-3">
+            <div
+              v-for="(element, key) in negotiation.payload"
+              :id="`negotiation-tab-pane-${key}`"
+              :key="key"
+              class="tab-pane"
+              :class="{ active: activeTab === key }"
+              role="tabpanel"
+              :aria-labelledby="`negotiation-tab-${key}`"
+              :data-test="`negotiation-tab-pane-${key}`"
+            >
+              <div
+                v-for="(subelement, subelementkey) in element"
+                :key="subelementkey"
+                class="mt-3 payload-field"
+              >
+                <div class="me-2 fw-bold" :style="{ color: uiConfiguration.secondaryTextColor }">
+                  {{ transformDashToSpace(subelementkey) }}
                 </div>
-                <add-resources-button
-                  v-if="isAddResourcesButtonVisible"
-                  class="mb-1"
-                  :negotiation-id="negotiationId"
-                  @new-resources="reloadResources()"
-                />
+                <span
+                  v-if="isAttachment(subelement)"
+                  :style="{ color: uiConfiguration.secondaryTextColor }"
+                >
+                  <span v-if="subelement.name" class="d-flex col">
+                    <span class="text-truncate" :title="subelement.name">{{
+                      subelement.name
+                    }}</span>
+                    <i
+                      v-if="isAttachment(subelement)"
+                      class="bi bi-download ms-1 cursor-pointer"
+                      @click.prevent="downloadAttachment(subelement.id, subelement.name)"
+                    />
+                  </span>
+                  <span v-else>
+                    <div v-for="(choice, index) in subelement" :key="index">
+                      {{ choice }}
+                    </div>
+                  </span>
+                </span>
+                <TruncatedText
+                  v-else
+                  class="text-break"
+                  :style="{ color: uiConfiguration.secondaryTextColor, whiteSpace: 'pre-wrap' }"
+                  >{{ translateTrueFalse(subelement) }}
+                </TruncatedText>
               </div>
+            </div>
+            <div
+              id="negotiation-tab-pane-attachments"
+              class="tab-pane pt-3"
+              :class="{ active: activeTab === 'attachments' }"
+              role="tabpanel"
+              aria-labelledby="negotiation-tab-attachments"
+              data-test="negotiation-tab-pane-attachments"
+            >
+              <NegotiationAttachment
+                v-for="attachment in attachments"
+                :id="attachment.id"
+                :key="attachment.id"
+                class="mb-2"
+                :name="attachment.name"
+                :size="attachment.size"
+                :content-type="attachment.contentType"
+                :is-downloading="downloadingAttachments.has(attachment.id)"
+                @download="downloadAttachment(attachment.id, attachment.name)"
+              />
+              <p v-if="attachments.length === 0" class="text-muted mb-0">No attachments</p>
+            </div>
+            <div
+              id="negotiation-tab-pane-search-parameters"
+              class="tab-pane pt-3"
+              :class="{ active: activeTab === 'search-parameters' }"
+              role="tabpanel"
+              aria-labelledby="negotiation-tab-search-parameters"
+              data-test="negotiation-tab-pane-search-parameters"
+            >
+              <pre v-if="negotiation?.humanReadable" class="mb-0">{{
+                negotiation?.humanReadable
+              }}</pre>
+              <pre v-else class="text-muted mb-0">There are no data available</pre>
+            </div>
+          </div>
+        </div>
+        <div class="rounded border p-3 my-3" data-test="negotiation-resources">
+          <div class="d-flex flex-row mb-3 justify-content-between">
+            <div class="d-flex flex-row">
               <div
                 data-bs-toggle="collapse"
                 data-bs-target="#resourcesList"
                 aria-controls="resourcesList"
                 aria-expanded="true"
                 type="button"
-                class="collections-header justify-content-end pt-1"
+                title="The term Resource is abstract and can for example refer to biological samples, datasets or a service such as sequencing."
               >
-                <i class="bi bi-chevron-down" />
-                <i class="bi bi-chevron-up" />
+                <span
+                  class="fs-5 fw-bold mt-3"
+                  :style="{ color: uiConfiguration.primaryTextColor }"
+                >
+                  <i class="bi bi-buildings mx-2" />
+                  {{ $t('negotiationPage.organisations', Object.keys(organizationsById).length) }}
+                  ({{ Object.keys(organizationsById).length }}) |
+                  <i class="bi bi-box-seam" />
+                  {{ $t('negotiationPage.resources', numberOfResources) }} ({{ numberOfResources }})
+                </span>
               </div>
+              <add-resources-button
+                v-if="isAddResourcesButtonVisible"
+                class="mb-1"
+                :negotiation-id="negotiationId"
+                @new-resources="reloadResources()"
+              />
             </div>
-            <div id="resourcesList" class="collapse show">
-              <div class="involved-organizations-resources">
-                <label
-                  v-if="Object.entries(representedOrganizationsById).length > 0"
-                  class="me-2 fw-bold"
-                  :style="{ color: uiConfiguration.secondaryTextColor }"
-                >
-                  Involved
-                  {{
-                    $t(
-                      'negotiationPage.organisations',
-                      Object.entries(representedOrganizationsById).length,
-                    )
-                  }}/{{ $t('negotiationPage.resources', resources.length) }}
-                </label>
-                <div
-                  v-for="[orgId, org] in Object.entries(representedOrganizationsById)"
-                  :key="orgId"
-                >
-                  <OrganizationContainer
-                    :org-id="orgId"
-                    :org="org"
-                    :negotiation-id="negotiationId"
-                    :resources="resources"
-                    :resource-states="resourceStates"
-                    :isAdmin="isAdmin"
-                    @reload-resources="reloadResources()"
-                    @update-org-status="assignOrgStatus"
-                  />
-                </div>
-              </div>
-              <div class="not-involved-organizations-resources">
-                <hr
-                  v-if="
-                    Object.entries(representedOrganizationsById).length > 0 &&
-                    Object.entries(notRepresentedOrganizationsById).length > 0
-                  "
+            <div
+              data-bs-toggle="collapse"
+              data-bs-target="#resourcesList"
+              aria-controls="resourcesList"
+              aria-expanded="true"
+              type="button"
+              class="collections-header justify-content-end pt-1"
+            >
+              <i class="bi bi-chevron-down" />
+              <i class="bi bi-chevron-up" />
+            </div>
+          </div>
+          <div id="resourcesList" class="collapse show">
+            <div class="involved-organizations-resources">
+              <label
+                v-if="Object.entries(representedOrganizationsById).length > 0"
+                class="me-2 fw-bold"
+                :style="{ color: uiConfiguration.secondaryTextColor }"
+              >
+                Involved
+                {{
+                  $t(
+                    'negotiationPage.organisations',
+                    Object.entries(representedOrganizationsById).length,
+                  )
+                }}/{{ $t('negotiationPage.resources', resources.length) }}
+              </label>
+              <div
+                v-for="[orgId, org] in Object.entries(representedOrganizationsById)"
+                :key="orgId"
+              >
+                <OrganizationContainer
+                  :org-id="orgId"
+                  :org="org"
+                  :negotiation-id="negotiationId"
+                  :resources="resources"
+                  :resource-states="resourceStates"
+                  :isAdmin="isAdmin"
+                  @reload-resources="reloadResources()"
+                  @update-org-status="assignOrgStatus"
                 />
-                <div
-                  v-for="[orgId, org] in Object.entries(notRepresentedOrganizationsById)"
-                  :key="orgId"
-                >
-                  <OrganizationContainer
-                    :org-id="orgId"
-                    :org="org"
-                    :negotiation-id="negotiationId"
-                    :resources="resources"
-                    :resource-states="resourceStates"
-                    :isAdmin="isAdmin"
-                    @reload-resources="reloadResources()"
-                    @update-org-status="assignOrgStatus"
-                  />
-                </div>
               </div>
             </div>
-          </li>
-        </ul>
+            <div class="not-involved-organizations-resources">
+              <hr
+                v-if="
+                  Object.entries(representedOrganizationsById).length > 0 &&
+                  Object.entries(notRepresentedOrganizationsById).length > 0
+                "
+              />
+              <div
+                v-for="[orgId, org] in Object.entries(notRepresentedOrganizationsById)"
+                :key="orgId"
+              >
+                <OrganizationContainer
+                  :org-id="orgId"
+                  :org="org"
+                  :negotiation-id="negotiationId"
+                  :resources="resources"
+                  :resource-states="resourceStates"
+                  :isAdmin="isAdmin"
+                  @reload-resources="reloadResources()"
+                  @update-org-status="assignOrgStatus"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Below lg the panel stacks under the content; from lg up it is a sticky side panel -->
+      <div class="col-12 col-lg-4">
         <NegotiationPosts
           ref="negotiationPosts"
           v-if="negotiation"
@@ -272,20 +315,9 @@
           :external-posts="posts"
           :timeline-events="timelineEvents"
           @new_attachment="retrieveAttachments()"
-          class="col-11 ms-2 v-step-negotiation-9"
+          class="v-step-negotiation-9"
         />
       </div>
-      <NegotiationSidebar
-        :negotiation="negotiation"
-        :author="author"
-        :possible-events="possibleEvents"
-        :ui-configuration="uiConfiguration"
-        :can-delete="canDelete"
-        :is-admin="isAdmin"
-        @assign-status="assignStatus"
-        @download-attachment-from-link="downloadAttachmentFromLink"
-        @update-display-id="updateDisplayId"
-      />
     </div>
   </div>
   <div v-else class="d-flex justify-content-center flex-row">
@@ -311,13 +343,17 @@ import { useNegotiationPageStore } from '../store/negotiationPage.js'
 import { useUserStore } from '../store/user.js'
 import { useUiConfiguration } from '@/store/uiConfiguration.js'
 import { useVueTourStore } from '@/store/vueTour'
-import { useRouter } from 'vue-router'
-import NegotiationSidebar from '@/components/NegotiationSidebar.vue'
+import { useRoute, useRouter } from 'vue-router'
+import NegotiationActions from '@/components/NegotiationActions.vue'
+import NegotiationDetails from '@/components/NegotiationDetails.vue'
 import { ROLES } from '@/config/consts.js'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import TruncatedText from '@/components/ui/TruncatedText.vue'
 import NegotiationTitle from '@/components/NegotiationTitle.vue'
 import { getNegotiationTitle } from '@/utils/payload.js'
+import { useFeatureFlags } from '@/composables/useFeatureFlags.js'
+
+const { collaborators: collaboratorsEnabled } = useFeatureFlags()
 
 const props = defineProps({
   negotiationId: {
@@ -334,6 +370,7 @@ const selectedStatus = ref(undefined)
 const selectedOrganization = ref(undefined)
 const selectedOrgStatus = ref(undefined)
 const attachments = ref([])
+const collaborators = ref([])
 const downloadingAttachments = ref(new Set())
 const isAddResourcesButtonVisible = ref(false)
 const resourceStates = ref([])
@@ -341,12 +378,39 @@ const userStore = useUserStore()
 const negotiationPageStore = useNegotiationPageStore()
 const vueTourStore = useVueTourStore()
 const router = useRouter()
+const route = useRoute()
 const negotiationPosts = ref(null)
 const timelineEvents = ref([])
 
 const uiConfiguration = computed(() => {
   return uiConfigurationStore.uiConfiguration?.theme
 })
+
+// Payload sections depend on the access form, so their tabs are built from the payload keys
+const tabs = computed(() => {
+  const payloadTabs = Object.keys(negotiation.value?.payload ?? {}).map((key) => ({
+    id: key,
+    label: transformDashToSpace(key).toUpperCase(),
+  }))
+  return [
+    ...payloadTabs,
+    { id: 'attachments', label: `ATTACHMENTS (${attachments.value.length})` },
+    { id: 'search-parameters', label: 'SEARCH PARAMETERS' },
+  ]
+})
+
+// The URL (?tab=) is the source of truth so reloads and shared links open the same tab;
+// unknown or missing values fall back to the first tab
+const activeTab = computed(() => {
+  const requestedTab = route.query.tab
+  return tabs.value.some((tab) => tab.id === requestedTab) ? requestedTab : tabs.value[0]?.id
+})
+
+// replace, not push: goBack() uses router.go(-1), which would otherwise step through tabs
+function selectTab(tabId) {
+  router.replace({ query: { ...route.query, tab: tabId } })
+}
+
 const getResources = computed(() => {
   return resources.value
 })
@@ -476,6 +540,7 @@ onBeforeMount(async () => {
     loadResourceStates(),
     loadTimeline(),
     retrieveAttachments(),
+    loadCollaborators(),
   ])
 })
 
@@ -564,6 +629,18 @@ async function loadTimeline() {
   timelineEvents.value = await negotiationPageStore.retrieveNegotiationTimeline(props.negotiationId)
 }
 
+// Kept here rather than in the details component, because collaborators can be added from elsewhere
+async function loadCollaborators() {
+  if (!collaboratorsEnabled) {
+    return
+  }
+  const result = await negotiationPageStore.retrieveCollaborators(props.negotiationId)
+  // On failure, keep the list we already have
+  if (result) {
+    collaborators.value = result
+  }
+}
+
 async function reloadResources() {
   // Resource state changes can move the negotiation itself (e.g. auto-conclude), so its
   // possible lifecycle events have to be refetched as well
@@ -613,6 +690,11 @@ function goBack() {
 </script>
 
 <style scoped>
+/* Keeps the request's answers at a readable line length on wide screens */
+.payload-field {
+  max-width: 70ch;
+}
+
 .collections-header[aria-expanded='true'] .bi-chevron-down {
   display: none;
 }
@@ -674,7 +756,6 @@ function goBack() {
   color: #495057;
   background-color: #e7e7e7;
 }
-.nav-item:hover .nav-link,
 .nav-item.dropdown .dropdown-item:hover,
 .nav-item.dropdown .dropdown-item:focus {
   background-color: lightgray;
@@ -682,5 +763,58 @@ function goBack() {
 }
 .abandon-text:hover {
   color: #dc3545;
+}
+
+/* Shares the first header line with the actions; drops below them only when narrower than 20rem */
+.negotiation-heading {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+/* Tab colors come from the UI configuration via --tab-color / --tab-active-color on the card */
+.negotiation-tabs {
+  /* Lets the tab bar shrink next to the Edit button and scroll sideways instead of wrapping */
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.negotiation-tabs .nav-link {
+  /* Bootstrap's -1px overlap would be clipped by the scroll container */
+  margin-bottom: 0;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 0.75rem 1rem;
+  white-space: nowrap;
+  color: var(--tab-color, #6c757d);
+  background-color: transparent;
+}
+
+.negotiation-tabs .nav-link:hover {
+  color: var(--tab-active-color, #0d6efd);
+  background-color: #f8f9fa;
+  border-bottom-color: var(--bs-border-color);
+}
+
+.negotiation-tabs .nav-link.active {
+  color: var(--tab-active-color, #0d6efd);
+  background-color: transparent;
+  border-bottom-color: var(--tab-active-color, #0d6efd);
+}
+
+.negotiation-tabs .nav-link:focus-visible {
+  /* Bootstrap's outer focus ring would be clipped too, so draw it inside */
+  box-shadow: none;
+  outline: 2px solid var(--tab-active-color, #0d6efd);
+  outline-offset: -2px;
+}
+
+@media (max-width: 576px) {
+  .negotiation-tabs .nav-link {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+  }
 }
 </style>

@@ -10,16 +10,18 @@
       Transfer
     </button>
 
-    <!-- Transfer Negotiation Modal -->
-    <TransferNegotiationModal
-      :is-open="isModalOpen"
-      :subject-id="subjectId"
-      :negotiation-id="negotiationId"
-      @update:is-open="isModalOpen = $event"
-      @update:subject-id="subjectId = $event"
-      @confirm="handleConfirm"
-      @cancel="closeModal"
-    />
+    <!-- Teleported so the modal still shows when this button sits in a dropdown that closes on click -->
+    <Teleport to="body">
+      <TransferNegotiationModal
+        :is-open="isModalOpen"
+        :subject-id="subjectId"
+        :negotiation-id="negotiationId"
+        @update:is-open="isModalOpen = $event"
+        @update:subject-id="subjectId = $event"
+        @confirm="handleConfirm"
+        @cancel="closeModal"
+      />
+    </Teleport>
   </div>
 </template>
 
