@@ -26,7 +26,7 @@ describe("Test negotiation message", () => {
             cy.get("[resources=\"[object Object]\"] > :nth-child(1)").should("be.visible")
             // Send message section
             cy.get('[data-test="message-input"]').type("Hi i want to test message functionality, have a great day.")
-            cy.get("#recipient").select("Request-wide")
+            cy.get("#recipient").select("Everyone in this request")
             cy.get('#send').click()
         })
 

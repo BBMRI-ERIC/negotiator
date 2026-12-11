@@ -251,16 +251,17 @@ export function formatTimestampToLocal(utcTimestamp) {
  */
 export function formatTimestampToLocalDateTime(utcTimestamp) {
   if (!utcTimestamp) return ''
+  return toLocalMoment(utcTimestamp).format('DD.MM.YYYY HH:mm')
+}
+
+/**
+ * Converts a UTC timestamp from the server to a moment in the user's local timezone
+ * @param {string} utcTimestamp - UTC timestamp from the server
+ * @returns {moment.Moment} The timestamp in the user's local timezone
+ */
+export function toLocalMoment(utcTimestamp) {
   const isLocalDev = import.meta.env.DEV === true || window.location.hostname === 'localhost'
-
-  let localMoment
-  if (isLocalDev) {
-    localMoment = moment(utcTimestamp)
-  } else {
-    localMoment = moment.utc(utcTimestamp).local()
-  }
-
-  return localMoment.format('DD.MM.YYYY HH:mm')
+  return isLocalDev ? moment(utcTimestamp) : moment.utc(utcTimestamp).local()
 }
 
 /**
