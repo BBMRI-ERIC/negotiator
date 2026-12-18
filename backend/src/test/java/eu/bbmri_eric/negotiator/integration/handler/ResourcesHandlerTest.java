@@ -2,6 +2,7 @@ package eu.bbmri_eric.negotiator.integration.handler;
 
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static org.awaitility.Awaitility.await;
+import static org.junit.Assert.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import eu.bbmri_eric.negotiator.governance.resource.NonRepresentedResourcesHandler;
@@ -17,6 +18,8 @@ import eu.bbmri_eric.negotiator.util.IntegrationTest;
 import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.test.context.support.WithMockUser;
 
 @IntegrationTest(loadTestData = true)
 public class ResourcesHandlerTest {
@@ -59,6 +62,7 @@ public class ResourcesHandlerTest {
   }
 
   @Test
+  @WithMockUser(roles = "AUTHORIZATION_MANAGER")
   void addRepresentative_firstRepresentative_eventPublished() throws InterruptedException {
     personService.assignAsRepresentativeForResource(103L, 10L);
     await()
@@ -71,6 +75,7 @@ public class ResourcesHandlerTest {
   }
 
   @Test
+  @WithMockUser(roles = "AUTHORIZATION_MANAGER")
   void addRepresentative_emailNotificationEventPublished() throws InterruptedException {
     int before = addedRepresentativeTestEventHandler.events.size();
     personService.assignAsRepresentativeForResource(104L, 10L);
@@ -78,5 +83,13 @@ public class ResourcesHandlerTest {
         .atMost(200, MILLISECONDS)
         .untilAsserted(
             () -> assertEquals(before + 1, addedRepresentativeTestEventHandler.events.size()));
+  }
+
+  @Test
+  @WithMockUser(roles = "RESEARCHER")
+  void addRepresentative_researcher_denied() {
+    assertThrows(
+            AccessDeniedException.class,
+            () -> personService.assignAsRepresentativeForResource(103L, 10L));
   }
 }
