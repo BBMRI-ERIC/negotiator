@@ -70,7 +70,7 @@ public class AddedRepresentativeHandlerTest {
   @WithMockNegotiatorUser(id = 104L, authorities = "ROLE_RESOURCE_MANAGER")
   void addRepresentative_resourceManager_denied() {
     assertThrows(
-            AccessDeniedException.class,
-            () -> personService.assignAsRepresentativeForResource(104L, 10L));
+        AccessDeniedException.class,
+        () -> personService.assignAsRepresentativeForResource(104L, 10L));
   }
 }

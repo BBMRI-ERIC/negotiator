@@ -655,11 +655,11 @@ public class UserControllerTest {
   @WithMockUser(roles = "RESEARCHER")
   void patchResources_researcher_forbidden() throws Exception {
     mockMvc
-            .perform(
-                    MockMvcRequestBuilders.patch(RESOURCES_FOR_USER_ENDPOINT.formatted(108))
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"id\":4}"))
-            .andExpect(status().isForbidden());
+        .perform(
+            MockMvcRequestBuilders.patch(RESOURCES_FOR_USER_ENDPOINT.formatted(108))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":4}"))
+        .andExpect(status().isForbidden());
   }
 
   @Test
@@ -667,11 +667,11 @@ public class UserControllerTest {
   @WithMockUser(roles = "ADMIN")
   void patchResources_admin_allowed() throws Exception {
     mockMvc
-            .perform(
-                    MockMvcRequestBuilders.patch(RESOURCES_FOR_USER_ENDPOINT.formatted(108))
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"id\":4}"))
-            .andExpect(status().isNoContent());
+        .perform(
+            MockMvcRequestBuilders.patch(RESOURCES_FOR_USER_ENDPOINT.formatted(108))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":4}"))
+        .andExpect(status().isNoContent());
   }
 
   @Test
@@ -679,22 +679,22 @@ public class UserControllerTest {
   @WithMockUser(roles = "AUTHORIZATION_MANAGER")
   void patchResources_authorizationManager_allowed() throws Exception {
     mockMvc
-            .perform(
-                    MockMvcRequestBuilders.patch(RESOURCES_FOR_USER_ENDPOINT.formatted(108))
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"id\":4}"))
-            .andExpect(status().isNoContent());
+        .perform(
+            MockMvcRequestBuilders.patch(RESOURCES_FOR_USER_ENDPOINT.formatted(108))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":4}"))
+        .andExpect(status().isNoContent());
   }
 
   @Test
   @WithMockUser(roles = "RESEARCHER")
   void patchNetworks_researcher_forbidden() throws Exception {
     mockMvc
-            .perform(
-                    MockMvcRequestBuilders.patch(NETWORKS_FOR_USER_ENDPOINT.formatted(108))
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"id\":1}"))
-            .andExpect(status().isForbidden());
+        .perform(
+            MockMvcRequestBuilders.patch(NETWORKS_FOR_USER_ENDPOINT.formatted(108))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":1}"))
+        .andExpect(status().isForbidden());
   }
 
   @Test
@@ -702,11 +702,11 @@ public class UserControllerTest {
   @WithMockUser(roles = "ADMIN")
   void patchNetworks_admin_allowed() throws Exception {
     mockMvc
-            .perform(
-                    MockMvcRequestBuilders.patch(NETWORKS_FOR_USER_ENDPOINT.formatted(108))
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"id\":1}"))
-            .andExpect(status().isNoContent());
+        .perform(
+            MockMvcRequestBuilders.patch(NETWORKS_FOR_USER_ENDPOINT.formatted(108))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":1}"))
+        .andExpect(status().isNoContent());
   }
 
   @Test
@@ -714,10 +714,10 @@ public class UserControllerTest {
   @WithMockUser(roles = "AUTHORIZATION_MANAGER")
   void patchNetworks_authorizationManager_allowed() throws Exception {
     mockMvc
-            .perform(
-                    MockMvcRequestBuilders.patch(NETWORKS_FOR_USER_ENDPOINT.formatted(108))
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"id\":1}"))
-            .andExpect(status().isNoContent());
+        .perform(
+            MockMvcRequestBuilders.patch(NETWORKS_FOR_USER_ENDPOINT.formatted(108))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":1}"))
+        .andExpect(status().isNoContent());
   }
 }
