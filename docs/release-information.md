@@ -1,3 +1,47 @@
+# Negotiator v3.25.0
+
+**Release Date:** December 2026  
+**Full Changelog:** [v3.24.2...v3.25.0](https://github.com/BBMRI-ERIC/negotiator/compare/v3.24.2...v3.25.0)
+
+## Highlights
+
+### Manage representatives in LS Login
+
+Network Managers can now **manage resource representatives in LS Login from the Governance Management page**. A representative that a Network Manager adds or removes there joins or leaves the representative group of that resource in LS Login. Available where enabled by your Negotiator administrators. <!-- #1126, #834, #1429, #1430 -->
+
+## Improvements
+
+- The top navigation bar has a new layout for desktop and mobile screens. The notifications and profile menus now have a close button. <!-- #1310 -->
+- Administrators can set the text and logo of the login button, and an optional heading above it, in **UI Configuration > Login page Settings**. <!-- #1366, #1360 -->
+- In negotiation messages, the channels are now called **Request-wide** and **1:1**, because only the participants of a request see them. <!-- #1351, #1350 -->
+- In the message box, **Ctrl+Enter** (**⌘+Enter** on macOS) sends the message. <!-- #1348, #1347 -->
+- Long negotiation titles now end after a set number of lines. A tooltip on a cut title shows the full title. Long form answers show a **Show more** button. <!-- #1346, #1447, e3db36566f, #1273 -->
+- Information elements in access forms no longer show an (i) icon. The access form editor no longer lets you make them required. <!-- #1358, #1314 -->
+- A message by the request author no longer shows the **Admin** tag next to **Author**. <!-- #1384, #1375, #1379 -->
+- In Admin Settings, **Email Templates** is now **Templates**, because the same templates also shape PDF exports. <!-- #1370, #1372 -->
+- Email notifications and PDF exports show the current year in their copyright line. <!-- #1370, #1371 -->
+
+## Bug Fixes
+
+- Email notifications in Outlook now show the logo at its correct size. <!-- #1370, #1321 -->
+- On the negotiation page, a status change for all resources of an organization now changes that organization only. The status menu closes after you choose an option. <!-- #1337, #1311, #1324 -->
+- On the negotiation page, actions such as **Conclude** and **Pause** disappear as soon as the negotiation concludes, without a page reload. <!-- #1419, #1241 -->
+- In the request form, choice fields now show the options of the value set that the field uses. <!-- #1343, #1325 -->
+- The PDF export of a negotiation no longer fails when a section of the request is longer than one page. <!-- #1389, #1387, #1388 -->
+- The footer and the login page now show the copyright text from **UI Configuration > Footer Settings**, with `{year}` replaced by the current year. <!-- #1421, #1373 -->
+- In **Admin Settings > Webhooks**, you can now delete a webhook that has a secret. <!-- #1425, #1272 -->
+- In a file field of the request form, a new file now replaces the previous attachment. Each file uploads only once. <!-- #1431, #1427 -->
+- In **Admin Settings > Access Forms**, saving an access form now keeps a changed **Form Name**. <!-- #1174, #1170 -->
+- The edit page of a request no longer hangs on its loading spinner when its access form has a section that is new since the last save of the request. <!-- #1445, #1444 -->
+- In Admin Settings, the selected sidebar item now uses the button colour from UI Configuration. <!-- #1426, #1238 -->
+
+This release also includes maintenance and security updates.
+
+*Thank you to all contributors who made this release possible: [@tmilost](https://github.com/tmilost), [@stetsche](https://github.com/stetsche), [@ondraholis](https://github.com/ondraholis), [@fuchs-an](https://github.com/fuchs-an), [@asulis](https://github.com/asulis), [@konradlang](https://github.com/konradlang) and [@svituz](https://github.com/svituz)!*
+
+**License:** GNU Affero General Public License v3.0  
+**Developed by:** [BBMRI-ERIC](https://bbmri-eric.eu)
+
 # Negotiator v3.24.0
 
 **Release Date:** June 2026  

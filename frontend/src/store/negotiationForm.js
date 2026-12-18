@@ -117,52 +117,38 @@ export const useNegotiationFormStore = defineStore('negotiationForm', () => {
       })
   }
 
-  async function updateNegotiationById(negotiationId, data, disableAutomaticUpload) {
-    data.attachments = []
-    if (!disableAutomaticUpload) {
-      for (const [sectionName, criteriaList] of Object.entries(data.payload)) {
-        for (const [criteriaName, criteriaValue] of Object.entries(criteriaList)) {
-          if (criteriaValue instanceof File) {
-            const formData = new FormData()
-            formData.append('file', criteriaValue)
-            const uploadFileHeaders = { headers: getBearerHeaders() }
-
-            uploadFileHeaders['Content-type'] = 'multipart/form-data'
-
-            const attachmentsIds = await axios
-              .post(
-                `${apiPaths.BASE_API_PATH}/negotiations/${negotiationId}/attachments`,
-                formData,
-                uploadFileHeaders,
-              )
-              .then((response) => {
-                return response.data
-              })
-              .catch((error) => {
-                if (error.response) {
-                  notifications.setNotification(
-                    `There was an error updating the attachment, ${error.response.data.detail}`,
-                    'danger',
-                  )
-                } else if (error.request) {
-                  notifications.setNotification(
-                    `There was an error updating the attachment, ${error.request.statusText}`,
-                    'danger',
-                  )
-                } else {
-                  notifications.setNotification(
-                    `There was an error updating the attachment, ${error.message}`,
-                    'danger',
-                  )
-                }
-                return null
-              })
-            data.payload[sectionName][criteriaName] = attachmentsIds
-            data.attachments.push(attachmentsIds)
-          }
+  async function uploadAttachment(negotiationId, file) {
+    const formData = new FormData()
+    formData.append('file', file)
+    return axios
+      .post(`${apiPaths.BASE_API_PATH}/negotiations/${negotiationId}/attachments`, formData, {
+        headers: getBearerHeaders(),
+      })
+      .then((response) => {
+        return response.data
+      })
+      .catch((error) => {
+        if (error.response) {
+          notifications.setNotification(
+            `There was an error updating the attachment, ${error.response.data.detail}`,
+            'danger',
+          )
+        } else if (error.request) {
+          notifications.setNotification(
+            `There was an error updating the attachment, ${error.request.statusText}`,
+            'danger',
+          )
+        } else {
+          notifications.setNotification(
+            `There was an error updating the attachment, ${error.message}`,
+            'danger',
+          )
         }
-      }
-    }
+        return null
+      })
+  }
+
+  async function updateNegotiationById(negotiationId, data) {
     return axios
       .patch(`${apiPaths.NEGOTIATION_PATH}/${negotiationId}`, data, { headers: getBearerHeaders() })
       .then((response) => {
@@ -247,6 +233,21 @@ export const useNegotiationFormStore = defineStore('negotiationForm', () => {
         return response.data
       })
       .catch(() => {
+        notifications.setNotification('Error updating access form', 'warning')
+      })
+  }
+
+  async function updateAccessForm(formId, data) {
+    return await axios
+      .put(`${apiPaths.BASE_API_PATH}/access-forms/${formId}`, data, {
+        headers: getBearerHeaders(),
+      })
+      .then((response) => {
+        notifications.setNotification('Access form updated successfully', 'success')
+        return response.data
+      })
+      .catch((error) => {
+        console.error('Error updating access form:', error)
         notifications.setNotification('Error updating access form', 'warning')
       })
   }
@@ -346,6 +347,7 @@ export const useNegotiationFormStore = defineStore('negotiationForm', () => {
     retrieveNegotiationCombinedAccessForm,
     retrieveDynamicAccessFormsValueSetByID,
     createNegotiation,
+    uploadAttachment,
     updateNegotiationById,
     deleteAttachment,
     transferNegotiation,
@@ -353,6 +355,7 @@ export const useNegotiationFormStore = defineStore('negotiationForm', () => {
     addAccessForm,
     addAccessFormSections,
     updateAccessFormSections,
+    updateAccessForm,
     linkSectionToAccessForm,
     unlinkSectionFromAccessForm,
     linkElementsToSectionToAccessForm,

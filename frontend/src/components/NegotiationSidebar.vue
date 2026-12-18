@@ -3,13 +3,17 @@
     <ul class="list-group list-group-flush my-3">
       <li class="list-group-item p-2">
         <div class="fw-bold" :style="{ color: uiConfiguration.primaryTextColor }">Author:</div>
-        <div :style="{ color: uiConfiguration.secondaryTextColor }">
+        <div data-test="negotiation-author" :style="{ color: uiConfiguration.secondaryTextColor }">
           {{ author.name }}
         </div>
       </li>
       <li class="list-group-item p-2 v-step-negotiation-3">
         <div class="fw-bold" :style="{ color: uiConfiguration.primaryTextColor }">Email:</div>
-        <span :style="{ color: uiConfiguration.secondaryTextColor }">{{ author.email }}</span>
+        <span
+          data-test="negotiation-email"
+          :style="{ color: uiConfiguration.secondaryTextColor }"
+          >{{ author.email }}</span
+        >
       </li>
       <!-- Collaborators list -->
       <li v-if="collaboratorsEnabled" class="list-group-item p-2">
@@ -40,10 +44,14 @@
         </ul>
       </li>
       <li class="list-group-item p-2 v-step-negotiation-4">
-        <div class="fw-bold" :style="{ color: uiConfiguration.primaryTextColor }">
+        <div
+          class="fw-bold"
+          :style="{ color: uiConfiguration.primaryTextColor }"
+          data-test="sidebar-negotiation-id-label"
+        >
           {{ $t('negotiationPage.displayId') }}:
         </div>
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2" data-test="sidebar-negotiation-id-value">
           <span v-if="!isEditingDisplayId" :style="{ color: uiConfiguration.secondaryTextColor }">
             {{ negotiation ? negotiation.displayId : '' }}
           </span>
@@ -87,10 +95,17 @@
         >
       </li>
       <li class="list-group-item p-2 v-step-negotiation-5">
-        <div class="fw-bold" :style="{ color: uiConfiguration.primaryTextColor }">
+        <div
+          class="fw-bold"
+          :style="{ color: uiConfiguration.primaryTextColor }"
+          data-test="sidebar-submitted-at-label"
+        >
           Submitted at:
         </div>
-        <TimeStamp :value="negotiation ? negotiation.creationDate : ''" />
+        <TimeStamp
+          :value="negotiation ? negotiation.creationDate : ''"
+          data-test="sidebar-submitted-at-value"
+        />
       </li>
       <li class="list-group-item p-2 d-flex justify-content-between v-step-negotiation-6">
         <div>
@@ -145,7 +160,7 @@
           id="pdf-button"
           class="mt-2 v-step-negotiation-8"
           :negotiation-pdf-data="negotiation"
-          data-cy="pdf-button"
+          data-test="pdf-button"
           text="Download PDF"
           :include-attachments="false"
         />
@@ -154,7 +169,7 @@
           id="merged-pdf-button"
           class="mt-2"
           :negotiation-pdf-data="negotiation"
-          data-cy="merged-pdf-button"
+          data-test="merged-pdf-button"
           text="Download PDF with attachments"
           badge-text="Beta"
           badge-type="warning"

@@ -45,17 +45,18 @@ build/
 ### Configuration Files ###
 application.properties
 
+### Frontend Environment Files ###
+frontend/.env.*.local
+frontend/.env*.local
+
 ### Docker Compose ###
 compose.dev.yml
 /.env
 
 ### Yarn ###
-frontend/.yarn/*
-!frontend/.yarn/releases
-!frontend/.yarn/plugins
-!frontend/.yarn/patches
-!frontend/.yarn/sdks
-frontend/.yarn/cache
-frontend/.yarn/unplugged
-frontend/.yarn/install-state.gz
-frontend/.pnp.*
+**/.yarn/*
+!**/.yarn/releases
+!**/.yarn/plugins
+!**/.yarn/patches
+!**/.yarn/sdks
+**/.pnp.*
