@@ -41,6 +41,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 @IntegrationTest(loadTestData = true)
@@ -648,5 +649,75 @@ public class UserControllerTest {
                   updated.getLastLogin().isAfter(LocalDateTime.now().minusMinutes(2)),
                   "lastLogin should be recent");
             });
+  }
+
+  @Test
+  @WithMockUser(roles = "RESEARCHER")
+  void patchResources_researcher_forbidden() throws Exception {
+    mockMvc
+            .perform(
+                    MockMvcRequestBuilders.patch(RESOURCES_FOR_USER_ENDPOINT.formatted(108))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"id\":4}"))
+            .andExpect(status().isForbidden());
+  }
+
+  @Test
+  @Transactional
+  @WithMockUser(roles = "ADMIN")
+  void patchResources_admin_allowed() throws Exception {
+    mockMvc
+            .perform(
+                    MockMvcRequestBuilders.patch(RESOURCES_FOR_USER_ENDPOINT.formatted(108))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"id\":4}"))
+            .andExpect(status().isNoContent());
+  }
+
+  @Test
+  @Transactional
+  @WithMockUser(roles = "AUTHORIZATION_MANAGER")
+  void patchResources_authorizationManager_allowed() throws Exception {
+    mockMvc
+            .perform(
+                    MockMvcRequestBuilders.patch(RESOURCES_FOR_USER_ENDPOINT.formatted(108))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"id\":4}"))
+            .andExpect(status().isNoContent());
+  }
+
+  @Test
+  @WithMockUser(roles = "RESEARCHER")
+  void patchNetworks_researcher_forbidden() throws Exception {
+    mockMvc
+            .perform(
+                    MockMvcRequestBuilders.patch(NETWORKS_FOR_USER_ENDPOINT.formatted(108))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"id\":1}"))
+            .andExpect(status().isForbidden());
+  }
+
+  @Test
+  @Transactional
+  @WithMockUser(roles = "ADMIN")
+  void patchNetworks_admin_allowed() throws Exception {
+    mockMvc
+            .perform(
+                    MockMvcRequestBuilders.patch(NETWORKS_FOR_USER_ENDPOINT.formatted(108))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"id\":1}"))
+            .andExpect(status().isNoContent());
+  }
+
+  @Test
+  @Transactional
+  @WithMockUser(roles = "AUTHORIZATION_MANAGER")
+  void patchNetworks_authorizationManager_allowed() throws Exception {
+    mockMvc
+            .perform(
+                    MockMvcRequestBuilders.patch(NETWORKS_FOR_USER_ENDPOINT.formatted(108))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"id\":1}"))
+            .andExpect(status().isNoContent());
   }
 }

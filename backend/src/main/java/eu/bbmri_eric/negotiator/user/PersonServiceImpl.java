@@ -22,6 +22,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -132,6 +133,7 @@ public class PersonServiceImpl implements PersonService {
   }
 
   @Override
+  @PreAuthorize("hasAnyRole('AUTHORIZATION_MANAGER', 'ADMIN')")
   public void assignAsRepresentativeForResource(Long representativeId, Long resourceId) {
     Person representative = getRepresentative(representativeId);
     Resource resource = getResource(resourceId);
@@ -157,6 +159,7 @@ public class PersonServiceImpl implements PersonService {
   }
 
   @Override
+  @PreAuthorize("hasAnyRole('AUTHORIZATION_MANAGER', 'ADMIN')")
   public void removeAsRepresentativeForResource(Long representativeId, Long resourceId) {
     Person representative = getRepresentative(representativeId);
     Resource resource = getResource(resourceId);
@@ -179,6 +182,7 @@ public class PersonServiceImpl implements PersonService {
   }
 
   @Override
+  @PreAuthorize("hasAnyRole('AUTHORIZATION_MANAGER', 'ADMIN')")
   public void assignAsManagerForNetwork(Long managerId, Long networkId) {
     Person manager = getRepresentative(managerId);
     Network network = getNetwork(networkId);
@@ -190,6 +194,7 @@ public class PersonServiceImpl implements PersonService {
   }
 
   @Override
+  @PreAuthorize("hasAnyRole('AUTHORIZATION_MANAGER', 'ADMIN')")
   public void removeAsManagerForNetwork(Long managerId, Long networkId) {
     Person manager = getRepresentative(managerId);
     Network network = getNetwork(networkId);
