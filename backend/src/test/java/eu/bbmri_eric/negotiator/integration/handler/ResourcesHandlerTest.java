@@ -89,7 +89,7 @@ public class ResourcesHandlerTest {
   @WithMockUser(roles = "RESEARCHER")
   void addRepresentative_researcher_denied() {
     assertThrows(
-            AccessDeniedException.class,
-            () -> personService.assignAsRepresentativeForResource(103L, 10L));
+        AccessDeniedException.class,
+        () -> personService.assignAsRepresentativeForResource(103L, 10L));
   }
 }
