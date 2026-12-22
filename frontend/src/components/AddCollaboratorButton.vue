@@ -9,13 +9,16 @@
       Add Collaborator
     </button>
 
-    <AddCollaboratorModal
-      :is-open="isModalOpen"
-      :negotiation-id="negotiationId"
-      @update:is-open="isModalOpen = $event"
-      @collaborator-added="handleCollaboratorAdded"
-      @cancel="closeModal"
-    />
+    <!-- Teleported so the modal still shows when this button sits in a dropdown that closes on click -->
+    <Teleport to="body">
+      <AddCollaboratorModal
+        :is-open="isModalOpen"
+        :negotiation-id="negotiationId"
+        @update:is-open="isModalOpen = $event"
+        @collaborator-added="handleCollaboratorAdded"
+        @cancel="closeModal"
+      />
+    </Teleport>
   </div>
 </template>
 

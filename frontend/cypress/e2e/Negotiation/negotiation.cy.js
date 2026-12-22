@@ -46,69 +46,75 @@ describe("Test access negotiations", () => {
         })
 
         it("test if negotiation page contains all fields", () => {
-            cy.get(".primary-table-row").contains("UNDER REVIEW").parent().parent().click()
+            // Click the row itself: the whole table body can be partly covered by the tour popup
+            cy.get(".primary-table-row").contains("UNDER REVIEW").parent().click()
 
             cy.url().should("contain", "/negotiations")
             //  Title
             cy.get(".row-col-2 > .fw-bold")
             //  Badge
-            cy.get(".row-col-2 > .badge")
-            // PROJECT
-            cy.get(".list-group > :nth-child(1) > .fs-5").should("be.visible")
+            cy.get("[data-test=negotiation-status-badge]")
+            // PROJECT, REQUEST and ETHICS VOTE each have their own tab; minFields matches
+            // the default access form used by the seeded negotiations
+            const payloadSections = [
+                { id: "project", minFields: 9 },
+                { id: "request", minFields: 5 },
+                { id: "ethics-vote", minFields: 2 },
+            ]
 
-            cy.get(".col-md-8 > .list-group > :nth-child(1) > :nth-child(2)").should("be.visible")
-            cy.get(".col-md-8 > .list-group > :nth-child(1) > :nth-child(3)").should("be.visible")
-            cy.get(".col-md-8 > .list-group > :nth-child(1) > :nth-child(4)").should("be.visible")
-            cy.get(".col-md-8 > .list-group > :nth-child(1) > :nth-child(5)").should("be.visible")
-            cy.get(".col-md-8 > .list-group > :nth-child(1) > :nth-child(6)").should("be.visible")
-            cy.get(".col-md-8 > .list-group > :nth-child(1) > :nth-child(7)").should("be.visible")
-            cy.get(".col-md-8 > .list-group > :nth-child(1) > :nth-child(8)").should("be.visible")
-            cy.get(".col-md-8 > .list-group > :nth-child(1) > :nth-child(9)").should("be.visible")
-            cy.get(".col-md-8 > .list-group > :nth-child(1) > :nth-child(10)").should("be.visible")
+            // The first section is selected by default and only its pane is shown
+            cy.get("[data-test=negotiation-tab-project]").should("have.class", "active")
+            cy.get("[data-test=negotiation-tab-pane-project]").should("be.visible")
+            cy.get("[data-test=negotiation-tab-pane-request]").should("not.be.visible")
 
-            // REQUEST
-            cy.get(".list-group > :nth-child(2) > .fs-5").should("be.visible")
-
-            cy.get(".col-md-8 > .list-group > :nth-child(2) > :nth-child(2)").should("be.visible")
-            cy.get(".col-md-8 > .list-group > :nth-child(2) > :nth-child(3)").should("be.visible")
-            cy.get(".col-md-8 > .list-group > :nth-child(2) > :nth-child(4)").should("be.visible")
-            cy.get(".col-md-8 > .list-group > :nth-child(2) > :nth-child(5)").should("be.visible")
-            cy.get(".col-md-8 > .list-group > :nth-child(2) > :nth-child(6)").should("be.visible")
-
-            //  ETHICS-VOTE
-            cy.get(".list-group > :nth-child(3) > .fs-5").should("be.visible")
-
-            cy.get(".col-md-8 > .list-group > :nth-child(3) > :nth-child(2)").should("be.visible")
-            cy.get(".col-md-8 > .list-group > :nth-child(3) > :nth-child(3)").should("be.visible")
+            payloadSections.forEach(({ id, minFields }) => {
+                cy.get(`[data-test=negotiation-tab-${id}]`).click()
+                cy.url().should("contain", `tab=${id}`)
+                cy.get(`[data-test=negotiation-tab-pane-${id}]`)
+                    .should("be.visible")
+                    .children()
+                    .should("have.length.at.least", minFields)
+            })
 
             // ATTACHMENTS
-            cy.get(".list-group > :nth-child(3) > .fs-5").should("be.visible")
-
-            // ATTACHMENTS
-            cy.get(".list-group > :nth-child(4) > .fs-5").should("be.visible")
+            cy.get("[data-test=negotiation-tab-attachments]").click()
+            cy.get("[data-test=negotiation-tab-pane-attachments]").should("be.visible")
 
             // SEARCH PARAMETERS
-            cy.get(":nth-child(5) > .d-flex > [aria-expanded=\"true\"] > .fs-5").should("be.visible")
+            cy.get("[data-test=negotiation-tab-search-parameters]").click()
+            cy.get("[data-test=negotiation-tab-pane-search-parameters] pre").should("be.visible")
+            cy.get("[data-test=negotiation-tab-pane-ethics-vote]").should("not.be.visible")
 
-            // COLLECTIONS
-            cy.get(":nth-child(6) > .mb-3").should("be.visible")
+            // The selected tab is kept in the URL, so it survives a reload
+            cy.reload()
+            cy.get("[data-test=negotiation-tab-search-parameters]").should("have.class", "active")
+            cy.get("[data-test=negotiation-tab-pane-search-parameters]").should("be.visible")
 
-            // Right side informations
-            //  Author:
-            cy.get('[data-test="negotiation-author"]').should("be.visible")
-            //  Email:
-            cy.get('[data-test="negotiation-email"]').should("be.visible")
+            // COLLECTIONS stay visible below the tabs
+            cy.get("[data-test=negotiation-resources]").should("be.visible")
+
+            // Details line under the title (there is no DETAILS tab any more)
+            cy.get("[data-test=negotiation-tab-details]").should("not.exist")
+            //  Author, linking to their email:
+            cy.get("[data-test=negotiation-author]")
+                .should("be.visible")
+                .and("have.attr", "href")
+                .and("include", "mailto:")
             //  Negotiation ID:
-            cy.get("[data-test=sidebar-negotiation-id-label]").should("be.visible")
-            cy.get("[data-test=sidebar-negotiation-id-value]").should("be.visible")
+            cy.get("[data-test=negotiation-display-id]").should("be.visible")
             //  Submitted at:
-            cy.get("[data-test=sidebar-submitted-at-label]").should("be.visible")
-            cy.get("[data-test=sidebar-submitted-at-value]").should("be.visible")
+            cy.get("[data-test=negotiation-submitted-at]").should("be.visible")
+            //  UUID copy button, shown to admins only:
+            cy.get("[data-test=negotiation-uuid]").should("be.visible")
+
+            // Header
             //  Status:
-            cy.get(".list-group > .justify-content-between > :nth-child(1) > .fw-bold").should("be.visible")
-            cy.get(".list-group > .justify-content-between > :nth-child(1) > span").should("be.visible")
-            //   Download PDF
-            cy.get(".btn-sm > .mt-2").should("be.visible")
+            cy.get("[data-test=negotiation-status-badge]").should("be.visible")
+            //  Author, ID and submitted date
+            cy.get("[data-test=negotiation-meta]").should("be.visible")
+            //  More actions menu (PDF downloads, transfer, collaborators)
+            cy.get("[data-test=negotiation-actions-menu]").click()
+            cy.get(".negotiation-actions-menu").should("be.visible")
         })
     })
 })

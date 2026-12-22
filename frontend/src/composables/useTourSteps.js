@@ -172,27 +172,14 @@ const negotiationBodyStep = {
   header: { title: 'Negotiation body' },
   params: { enableScrolling: false },
   content:
-    'Here you can view the main content of the negotiation, including all relevant details and information.',
+    'The content of the negotiation is split into tabs: one for each section of the request, plus its attachments and search parameters.',
 }
-const negotiationAuthorStep = {
+const negotiationSummaryStep = {
   target: '.v-step-negotiation-3',
-  header: { title: 'Negotiation author' },
+  header: { title: 'Negotiation details' },
   params: { enableScrolling: false },
   content:
-    'This section displays information about the author of the negotiation, including their name and contact details.',
-}
-const negotiationIdStep = {
-  target: '.v-step-negotiation-4',
-  header: { title: 'Negotiation id' },
-  params: { enableScrolling: false },
-  content:
-    'The unique identifier for this negotiation. It is used for tracking and reference purposes.',
-}
-const negotiationSubmissionDateStep = {
-  target: '.v-step-negotiation-5',
-  header: { title: 'Negotiation submission date' },
-  params: { enableScrolling: false },
-  content: 'This indicates when the negotiation was initially submitted.',
+    'Who created the negotiation (click the name to email them), the ID used to refer to it, when it was submitted and who collaborates on it.',
 }
 const negotiationStatusStep = {
   target: '.v-step-negotiation-6',
@@ -209,16 +196,16 @@ const negotiationActionsStep = {
 }
 const negotiationDownloadStep = {
   target: '.v-step-negotiation-8',
-  header: { title: 'Download negotiation data' },
+  header: { title: 'More actions' },
   params: { enableScrolling: false },
   content:
-    'You can download all relevant data associated with this negotiation for offline review or record-keeping purposes.',
+    'This menu lets you download the negotiation as a PDF and, depending on your role, transfer it or add collaborators.',
 }
 const negotiationMessagingStep = {
   target: '.v-step-negotiation-9',
-  header: { title: 'Messaging panel' },
+  header: { title: 'Timeline and messages' },
   content:
-    'This panel allows you to communicate with other parties involved in the negotiation. You can send and receive messages here.',
+    'Status changes and messages appear here in order, with the newest at the bottom. Use the form below them to message everyone involved or a single organization.',
 }
 
 export function useTourSteps(tourName, props = {}) {
@@ -255,9 +242,7 @@ export function useTourSteps(tourName, props = {}) {
           }),
       },
       negotiationBodyStep,
-      negotiationAuthorStep,
-      negotiationIdStep,
-      negotiationSubmissionDateStep,
+      negotiationSummaryStep,
       negotiationStatusStep,
       negotiationActionsStep,
       negotiationDownloadStep,
