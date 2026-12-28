@@ -86,8 +86,10 @@ class WebhookSignatureReferenceVerificationIntegrationTest {
             "webhook-timestamp", List.of(request.getHeader(WebhookHeaders.TIMESTAMP)),
             "webhook-signature", List.of(request.getHeader(WebhookHeaders.SIGNATURE)));
 
-    var referenceVerifier = new com.standardwebhooks.Webhook(secret.plainText());
-    assertDoesNotThrow(() -> referenceVerifier.verify(request.getBodyAsString(), headers));
+    assertDoesNotThrow(
+        () ->
+            new com.standardwebhooks.Webhook(secret.plainText())
+                .verify(request.getBodyAsString(), headers));
   }
 
   private static String webhookSecretForBytes(int bytesCount) {
