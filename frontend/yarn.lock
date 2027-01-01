@@ -2131,18 +2131,18 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint-plugin-cypress@npm:^7.0.2":
-  version: 7.0.2
-  resolution: "eslint-plugin-cypress@npm:7.0.2"
+"eslint-plugin-cypress@npm:^7.3.0":
+  version: 7.3.0
+  resolution: "eslint-plugin-cypress@npm:7.3.0"
   dependencies:
-    globals: "npm:^17.12.0"
+    globals: "npm:^17.15.0"
   peerDependencies:
     "@typescript-eslint/parser": ">=8"
     eslint: ">=10"
   peerDependenciesMeta:
     "@typescript-eslint/parser":
       optional: true
-  checksum: 10c0/4105404c3cfe42c72c2ab933759d77de8f7d52db048c44d4c37e1dd5727f9abfee9b4324fdc22e2c85edeccb5627cb4c51f17f44dae3dc166ea8c9af9e93072d
+  checksum: 10c0/7907222d699c5d83fc311ac6821366daf9ac2a48340572fe2861e9e26e7465e97b51050c83b1e216e06112e751a56eb1c6460ab938471d3fb1a68062d897f98b
   languageName: node
   linkType: hard
 
@@ -2660,10 +2660,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"globals@npm:^17.12.0":
-  version: 17.13.0
-  resolution: "globals@npm:17.13.0"
-  checksum: 10c0/8371d9e4e5581640141b5cce70a098edd765d2e3ab063b14998e590698071e0afb4a4a6739ccfbdcbdeb2565c5553697ba07d95703c51039912cf341a7dba7a7
+"globals@npm:^17.15.0":
+  version: 17.15.1
+  resolution: "globals@npm:17.15.1"
+  checksum: 10c0/6b2c5e6495cfb2fbf22c4e72d0f947a84085868caf06f7dc366f25882324482f1eecccc211a9d75e01d8e6831aae9462fd4e345ae51845d8cb5aa828fc39f753
   languageName: node
   linkType: hard
 
@@ -3508,7 +3508,7 @@ __metadata:
     dompurify: "npm:^3.4.18"
     dotenv: "npm:^16.0.3"
     eslint: "npm:^10.16.0"
-    eslint-plugin-cypress: "npm:^7.0.2"
+    eslint-plugin-cypress: "npm:^7.3.0"
     eslint-plugin-vue: "npm:^10.8.0"
     git-rev-sync: "npm:^3.0.2"
     http-server: "npm:^14.1.1"
