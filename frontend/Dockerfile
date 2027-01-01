@@ -7,7 +7,7 @@ RUN yarn install --immutable
 COPY . .
 RUN yarn build
 
-FROM nginx/nginx-unprivileged:1.31.10-perl@sha256:7605fe45e0013ee629475f8d428b3b399a568b8919d95d3d55059a3949c10f06 AS production-stage
+FROM nginx/nginx-unprivileged:1.31.11-perl@sha256:39a3b66e251d0a948704c78f815549165f77ff1469ef8e8a54b83ba7aed40b32 AS production-stage
 ARG NGINX_UID=101
 WORKDIR /app
 COPY nginx.conf /etc/nginx/conf.d/default.conf
